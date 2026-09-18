@@ -63,15 +63,38 @@ export const POLIKLINIK_LIST: Record<SatusehatOrganization, PoliklinikInfo[]> = 
   ],
 }
 
+export const POLI_OPTIONS = [
+  { value: 'POLI-UMUM', label: 'Poliklinik Umum' },
+  { value: 'POLI-GIGI', label: 'Poliklinik Gigi' },
+  { value: 'POLI-ANAK', label: 'Poliklinik Anak' },
+  { value: 'POLI-PENYAKIT-DALAM', label: 'Poliklinik Penyakit Dalam' },
+  { value: 'POLI-KEBIDANAN', label: 'Poliklinik Kebidanan' },
+]
+
 export function getPoliklinikList(organization: SatusehatOrganization): PoliklinikInfo[] {
   return POLIKLINIK_LIST[organization] ?? POLIKLINIK_LIST.A
 }
 
 export function getPoliklinikByIdentifier(
+  identifier: string,
+): PoliklinikInfo | undefined
+export function getPoliklinikByIdentifier(
   organization: SatusehatOrganization,
   identifier: string,
+): PoliklinikInfo | undefined
+export function getPoliklinikByIdentifier(
+  orgOrIdentifier: SatusehatOrganization | string,
+  maybeIdentifier?: string,
 ): PoliklinikInfo | undefined {
-  return getPoliklinikList(organization).find((p) => p.identifier === identifier)
+  if (maybeIdentifier !== undefined) {
+    const org = orgOrIdentifier as SatusehatOrganization
+    return getPoliklinikList(org).find((p) => p.identifier === maybeIdentifier)
+  }
+  const identifier = orgOrIdentifier
+  return (
+    getPoliklinikList('A').find((p) => p.identifier === identifier) ??
+    getPoliklinikList('B').find((p) => p.identifier === identifier)
+  )
 }
 
 export function getDoctorPoliIdentifier(email?: string | null): string | null {
