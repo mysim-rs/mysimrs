@@ -30,6 +30,22 @@ import { Streamdown } from 'streamdown'
 
 const CONVERSATION_KEY = 'mysimrs_ai_conversation_id'
 
+function getValidTicketText(val: any, fallback: string): string {
+  if (val === undefined || val === null || val === 'undefined' || val === 'null' || val === '') {
+    return fallback
+  }
+  return String(val).trim()
+}
+
+function getFormattedTicketDate(widgetData?: Record<string, any>): string {
+  if (!widgetData) return new Date().toISOString().split('T')[0]
+  const raw = widgetData.date ?? widgetData.scheduledDate ?? widgetData.createdAt
+  if (raw === undefined || raw === null || raw === 'undefined' || raw === 'null' || raw === '') {
+    return new Date().toISOString().split('T')[0]
+  }
+  return String(raw).split('T')[0]
+}
+
 export function AiChatScreen() {
   const [tenant, setTenant] = useState<TenantInfo>(TENANTS.A)
   const [conversationId, setConversationId] = useState<string | undefined>(undefined)
@@ -196,13 +212,13 @@ export function AiChatScreen() {
 
   // 4. Print queue ticket dedicated isolated slip
   const handlePrintQueueTicket = (data: Record<string, any>) => {
-    const hospitalName = String(data.hospitalName || tenant.name)
-    const queueNumber = String(data.queueNumber || '001')
-    const locationName = String(data.locationName || data.poliName || 'Poliklinik')
-    const patientName = String(data.patientName || 'Pasien')
-    const patientNik = data.patientNik ? String(data.patientNik) : ''
-    const scheduleDate = String(data.date || data.scheduledDate || new Date().toISOString().split('T')[0])
-    const satusehatId = data.satusehatId ? String(data.satusehatId) : ''
+    const hospitalName = getValidTicketText(data.hospitalName, tenant.name)
+    const queueNumber = getValidTicketText(data.queueNumber, '001')
+    const locationName = getValidTicketText(data.locationName || data.poliName, 'Poliklinik')
+    const patientName = getValidTicketText(data.patientName, 'Pasien')
+    const patientNik = getValidTicketText(data.patientNik, '')
+    const scheduleDate = getFormattedTicketDate(data)
+    const satusehatId = getValidTicketText(data.satusehatId, '')
 
     const printWindow = window.open('', '_blank', 'width=450,height=650')
     if (!printWindow) {
@@ -631,10 +647,10 @@ export function AiChatScreen() {
                             Nomor Antrian
                           </span>
                           <div className="text-4xl font-extrabold font-mono text-emerald-900 tracking-tight">
-                            {String(msg.widgetData.queueNumber || '001')}
+                            {getValidTicketText(msg.widgetData.queueNumber, '001')}
                           </div>
                           <div className="text-xs font-bold text-slate-700 mt-1">
-                            {String(msg.widgetData.locationName || 'Poliklinik')}
+                            {getValidTicketText(msg.widgetData.locationName || msg.widgetData.poliName, 'Poliklinik')}
                           </div>
                         </div>
 
@@ -643,21 +659,21 @@ export function AiChatScreen() {
                           <div className="flex justify-between">
                             <span>Nama Pasien:</span>
                             <strong className="text-slate-900">
-                              {String(msg.widgetData.patientName)}
+                              {getValidTicketText(msg.widgetData.patientName, 'Pasien')}
                             </strong>
                           </div>
-                          {msg.widgetData.patientNik && (
+                          {msg.widgetData.patientNik && getValidTicketText(msg.widgetData.patientNik, '') !== '' && (
                             <div className="flex justify-between">
                               <span>NIK:</span>
                               <span className="font-mono text-slate-800">
-                                {String(msg.widgetData.patientNik)}
+                                {getValidTicketText(msg.widgetData.patientNik, '')}
                               </span>
                             </div>
                           )}
                           <div className="flex justify-between">
                             <span>Jadwal:</span>
-                            <span className="text-slate-800">
-                              {String(msg.widgetData.date || msg.widgetData.scheduledDate || new Date().toISOString().split('T')[0])}
+                            <span className="text-slate-800 font-medium">
+                              {getFormattedTicketDate(msg.widgetData)}
                             </span>
                           </div>
                         </div>
