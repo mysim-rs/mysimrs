@@ -39,7 +39,7 @@ export function LoginScreen() {
     }
 
     logger.success('login.succeeded', { email })
-    window.location.reload()
+    window.location.href = '/'
   }
 
   return (
