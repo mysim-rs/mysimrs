@@ -9,7 +9,15 @@ import { nitro } from 'nitro/vite'
 
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
-  plugins: [devtools(), nitro(), tailwindcss(), tanstackStart(), viteReact()],
+  plugins: [
+    devtools(),
+    tanstackStart(),
+    nitro({
+      preset: process.env.NITRO_PRESET || 'vercel',
+    }),
+    tailwindcss(),
+    viteReact(),
+  ],
 })
 
 export default config
