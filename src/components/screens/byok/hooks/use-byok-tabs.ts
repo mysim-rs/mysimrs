@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { getDoctorPoliIdentifier, normalizePoliIdentifier, POLI_OPTIONS } from '#/config/poliklinik'
 import { authClient } from '#/lib/auth-client'
 import { subscribeToQueueUpdates } from '#/lib/realtime-events'
-import { fetchEncounters } from '#/services/encounter-api.service'
+import { fetchEncounters, updateEncounterStatus } from '#/services/encounter-api.service'
 import type { EncounterItem } from '#/services/encounter-api.service'
 import { DEFAULT_CENTER_TABS, DUMMY_ENCOUNTERS, INITIAL_NOTIFICATIONS } from '../data/dummy-data'
 import type { CenterDocTab, NotificationItem } from '../types'
@@ -151,8 +151,8 @@ export function useByokTabs(
     }
   }, [activeTabId, centerTabs.length])
 
-  const handleCenterTabsWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (centerTabsRef.current && e.deltaY !== 0 && !e.deltaX) {
+  const handleCenterTabsWheel = (e: React.WheelEvent) => {
+    if (centerTabsRef.current) {
       centerTabsRef.current.scrollLeft += e.deltaY
     }
   }
@@ -167,16 +167,13 @@ export function useByokTabs(
 
   const handleCloseTab = (tabId: string, e: React.MouseEvent) => {
     e.stopPropagation()
-    const targetTab = centerTabs.find((t) => t.id === tabId)
-    if (targetTab?.unclosable) return
-
     setCenterTabs((prev) => {
       const filtered = prev.filter((t) => t.id !== tabId)
       if (activeTabId === tabId) {
-        const remainingIdx = prev.findIndex((t) => t.id === tabId)
+        const closedIdx = prev.findIndex((t) => t.id === tabId)
         const nextActive =
-          filtered[Math.max(0, remainingIdx - 1)]?.id ||
-          filtered[0]?.id ||
+          filtered[closedIdx]?.id ||
+          filtered[closedIdx - 1]?.id ||
           'notebook'
         setActiveTabId(nextActive)
       }
@@ -186,6 +183,22 @@ export function useByokTabs(
 
   // 3. Doctor clicks "Periksa Pasien" -> Proactive AI Examination
   const handlePeriksaPasien = (encounter: EncounterItem) => {
+    const isArrived = encounter.status === 'arrived'
+    const currentEncounter: EncounterItem = isArrived
+      ? { ...encounter, status: 'in-progress' }
+      : encounter
+
+    if (isArrived) {
+      // Optimistically update list to 'in-progress'
+      setEncountersList((prev) =>
+        prev.map((e) => (e.id === encounter.id ? { ...e, status: 'in-progress' } : e)),
+      )
+      // Persist status change to backend & SATUSEHAT
+      updateEncounterStatus(encounter.id, 'in-progress').catch(() => {
+        // Silently handled or updated on next sub-second poll
+      })
+    }
+
     const detailTabId = `pasien-detail-${encounter.id}`
     const historyTabId = `pasien-history-${encounter.id}`
 
@@ -193,7 +206,7 @@ export function useByokTabs(
       (e) => e.patientId === encounter.patientId,
     )
     const historyToUse =
-      patientHistory.length > 0 ? patientHistory : [encounter]
+      patientHistory.length > 0 ? patientHistory : [currentEncounter]
 
     const detailTab: CenterDocTab = {
       id: detailTabId,
@@ -202,7 +215,7 @@ export function useByokTabs(
       fileName: `detail_alergi_${encounter.patientName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.simrs`,
       badge: 'DETAIL',
       contentId: detailTabId,
-      patientData: encounter,
+      patientData: currentEncounter,
     }
 
     const historyTab: CenterDocTab = {
@@ -212,7 +225,7 @@ export function useByokTabs(
       fileName: `riwayat_periksa_${encounter.patientName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.simrs`,
       badge: 'RIWAYAT',
       contentId: historyTabId,
-      patientData: encounter,
+      patientData: currentEncounter,
       historyData: historyToUse,
     }
 
@@ -224,12 +237,14 @@ export function useByokTabs(
     })
 
     setActiveTabId(detailTabId)
-    setMentionedPatient(encounter)
-    onStartExamSession?.(encounter)
+    setMentionedPatient(currentEncounter)
+    onStartExamSession?.(currentEncounter)
     focusChatInput()
 
     toast.success(
-      `Pemeriksaan ${encounter.patientName} dimulai! AI Assistant aktif memandu.`,
+      isArrived
+        ? `Pemeriksaan ${encounter.patientName} dimulai! Status berubah ke Sedang Diperiksa.`
+        : `Melanjutkan pemeriksaan ${encounter.patientName} bersama AI Assistant.`,
     )
   }
 

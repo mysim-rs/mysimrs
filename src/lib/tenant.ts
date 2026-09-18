@@ -14,17 +14,18 @@ export type TenantInfo = {
 export const TENANTS: Record<SatusehatOrganization, TenantInfo> = {
   A: {
     organization: 'A',
-    name: 'SIM RS JUNARABA (Fasilitas Utama)',
+    name: 'SIM RS JUNARABA',
     shortName: 'RS JUNARABA',
     subdomain: 'rs-a',
-    description: 'Rumah Sakit Umum Tipe B dengan Layanan Poliklinik & Rawat Inap Lengkap',
+    description:
+      'Rumah Sakit Umum Tipe B dengan Layanan Poliklinik & Rawat Inap Lengkap',
     phone: '+62 812-2710-7395',
     emergencyPhone: '119 / +62 812-9999-119',
     address: 'Jl. Kesehatan Raya No. 1, Jakarta Pusat',
   },
   B: {
     organization: 'B',
-    name: 'SIM RS B (Fasilitas Rujukan)',
+    name: 'SIM RS B',
     shortName: 'RS B Rujukan',
     subdomain: 'rs-b',
     description: 'Rumah Sakit Rujukan Spesialis & Subspesialis',
@@ -44,7 +45,9 @@ export function resolveTenantFromHost(
 ): TenantInfo {
   // 1. Explicit query parameter override (e.g. ?org=A, ?org=B, ?tenant=rs-b)
   if (searchParams) {
-    const orgParam = searchParams.get('org')?.toUpperCase() || searchParams.get('tenant')?.toUpperCase()
+    const orgParam =
+      searchParams.get('org')?.toUpperCase() ||
+      searchParams.get('tenant')?.toUpperCase()
     if (orgParam === 'B' || orgParam === 'RS-B' || orgParam === 'RSB') {
       return TENANTS.B
     }
@@ -87,14 +90,24 @@ export function resolveTenantFromHost(
     const browserHost = window.location.hostname.toLowerCase()
     const browserParams = new URLSearchParams(window.location.search)
 
-    const orgParam = browserParams.get('org')?.toUpperCase() || browserParams.get('tenant')?.toUpperCase()
+    const orgParam =
+      browserParams.get('org')?.toUpperCase() ||
+      browserParams.get('tenant')?.toUpperCase()
     if (orgParam === 'B' || orgParam === 'RS-B') return TENANTS.B
     if (orgParam === 'A' || orgParam === 'RS-A') return TENANTS.A
 
-    if (browserHost.includes('rs-b') || browserHost.includes('rsb') || browserHost.startsWith('b.')) {
+    if (
+      browserHost.includes('rs-b') ||
+      browserHost.includes('rsb') ||
+      browserHost.startsWith('b.')
+    ) {
       return TENANTS.B
     }
-    if (browserHost.includes('rs-a') || browserHost.includes('rsa') || browserHost.startsWith('a.')) {
+    if (
+      browserHost.includes('rs-a') ||
+      browserHost.includes('rsa') ||
+      browserHost.startsWith('a.')
+    ) {
       return TENANTS.A
     }
   }

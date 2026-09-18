@@ -26,14 +26,8 @@ export function AiChatHeader({
           <Hospital className="size-5 text-slate-700" />
         </div>
 
-        <div>
-          <div className="text-lg sm:text-xl font-bold tracking-tight text-white leading-tight">
-            {tenant.name}
-          </div>
-          <div className="text-[11px] text-emerald-300 flex items-center gap-1.5 font-medium">
-            <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            AI Triase & Pendaftaran Online • SATUSEHAT
-          </div>
+        <div className="text-lg sm:text-xl font-bold tracking-tight text-white leading-tight">
+          {tenant.name}
         </div>
       </div>
 
