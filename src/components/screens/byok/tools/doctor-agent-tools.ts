@@ -20,7 +20,14 @@ import type {
  */
 export function toolQueryIcd10(query: string, limit = 5): Icd10Item[] {
   if (!query || !query.trim()) {
-    return searchIcd10('pemeriksaan umum', limit)
+    return [
+      {
+        code: 'Z00.0',
+        name: 'General medical examination',
+        nameId: 'Pemeriksaan Medis Umum',
+        synonyms: ['rutin', 'kontrol', 'checkup', 'pemeriksaan umum'],
+      },
+    ]
   }
 
   // 1. Try full phrase search first
