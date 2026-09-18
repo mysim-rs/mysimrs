@@ -1,0 +1,113 @@
+import { describe, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
+
+import { db } from '@/db'
+import { encounters, patients } from '@/db/schema'
+import {
+  completePharmacyDispense,
+  createEncounter,
+  listEncounters,
+  reportPharmacyIssue,
+  reviseDoctorPrescription,
+  submitDoctorAssessment,
+} from '@/services/encounter.service'
+
+describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
+  test('handles full pharmacy cycle: prescription -> issue report -> doctor revision -> pharmacy dispense -> SATUSEHAT MedicationDispense', async () => {
+    // 1. Get test patient
+    const [patient] = await db
+      .select()
+      .from(patients)
+      .where(eq(patients.satusehatOrganization, 'A'))
+      .limit(1)
+
+    expect(patient).toBeDefined()
+
+    // 2. Doctor opens outpatient encounter
+    const outpatient = await createEncounter('A', {
+      patientId: patient.id,
+      locationIdentifier: 'POLI-UMUM',
+      complaint: 'Demam dan radang tenggorokan',
+    })
+
+    expect(outpatient.status).toBe('arrived')
+
+    // 3. Doctor prescribes medication
+    const doctorExam = await submitDoctorAssessment('A', {
+      encounterId: outpatient.id,
+      assessment: {
+        sistole: 120,
+        diastole: 80,
+        heartRate: 82,
+        temperature: 38.0,
+        respiratoryRate: 18,
+        diagnosis: 'Faringitis Akut (Acute Pharyngitis)',
+        diagnosisCode: 'J02.9',
+        notes: 'Diberikan antibiotik dan antipiretik',
+      },
+      actionType: 'resep_obat',
+      actionDetails: {
+        prescription: 'Amoxicillin 500mg 3x1 tablet\nParacetamol 500mg 3x1 tablet',
+      },
+    })
+
+    expect(doctorExam.encounter.status).toBe('finished')
+    expect(doctorExam.encounter.prescription).toContain('Amoxicillin')
+    expect(doctorExam.encounter.pharmacyStatus).toBe('pending')
+
+    // 4. Pharmacist sees prescription in pharmacy queue
+    const pharmacyQueue = await listEncounters('A', {
+      pharmacyQueue: true,
+    })
+    const queuedItem = pharmacyQueue.find((e) => e.id === outpatient.id)
+    expect(queuedItem).toBeDefined()
+    expect(queuedItem?.prescription).toContain('Amoxicillin')
+    expect(queuedItem?.pharmacyStatus).toBe('pending')
+
+    // 5. Pharmacist reports issue (Obat Bermasalah)
+    const issueReported = await reportPharmacyIssue(
+      'A',
+      outpatient.id,
+      'Stok Amoxicillin 500mg habis di depo farmasi, mohon diganti dengan Cefixime 100mg.',
+    )
+
+    expect(issueReported.pharmacyStatus).toBe('issue')
+    expect(issueReported.pharmacyIssueMessage).toContain('Stok Amoxicillin')
+
+    // 6. Doctor sees flagged pharmacy issue in doctor queue
+    const doctorQueueWithIssue = await listEncounters('A', {
+      locationIdentifier: 'POLI-UMUM',
+    })
+    const doctorItemWithIssue = doctorQueueWithIssue.find(
+      (e) => e.id === outpatient.id,
+    )
+    expect(doctorItemWithIssue?.pharmacyStatus).toBe('issue')
+    expect(doctorItemWithIssue?.pharmacyIssueMessage).toBeDefined()
+
+    // 7. Doctor revises prescription
+    const revised = await reviseDoctorPrescription(
+      'A',
+      outpatient.id,
+      'Cefixime 100mg 2x1 tablet (pengganti amoxicillin)\nParacetamol 500mg 3x1 tablet',
+    )
+
+    expect(revised.pharmacyStatus).toBe('revised')
+    expect(revised.prescription).toContain('Cefixime')
+    expect(revised.pharmacyIssueMessage).toBeNull()
+
+    // 8. Pharmacist sees revised prescription and completes dispensing (Selesai)
+    const completedDispense = await completePharmacyDispense('A', outpatient.id)
+
+    expect(completedDispense.pharmacyStatus).toBe('completed')
+    expect(completedDispense.pharmacyDispensedAt).toBeDefined()
+    expect(completedDispense.status).toBe('finished')
+
+    // 9. Doctor queue list now displays finished status
+    const doctorQueueFinal = await listEncounters('A', {
+      locationIdentifier: 'POLI-UMUM',
+    })
+    const finalDoctorItem = doctorQueueFinal.find((e) => e.id === outpatient.id)
+    expect(finalDoctorItem?.status).toBe('finished')
+    expect(finalDoctorItem?.pharmacyStatus).toBe('completed')
+  }, 20000)
+})

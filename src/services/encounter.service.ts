@@ -1,0 +1,1543 @@
+import { and, asc, desc, eq, gte, isNotNull, ne, or, sql } from 'drizzle-orm'
+import { z } from 'zod'
+
+import { getSatusehatCredentials } from '#/config/account-seed'
+import { getPoliklinikByIdentifier } from '#/config/poliklinik'
+import { db } from '#/db'
+import { encounters, patients } from '#/db/schema'
+import { logger } from '#/lib/logger'
+import {
+  createSatusehatCondition,
+  createSatusehatEncounter,
+  createSatusehatMedicationDispense,
+  createSatusehatMedicationRequest,
+  createSatusehatObservation,
+  createSatusehatServiceRequest,
+  updateSatusehatEncounter,
+  updateSatusehatMedicationRequest,
+} from './satusehat.service'
+
+import type { SatusehatOrganization } from '#/config/account-seed'
+
+export const createEncounterSchema = z.object({
+  patientId: z.string().uuid(),
+  locationIdentifier: z.string().min(1),
+  complaint: z.string().optional(),
+  examinationTime: z.string().optional(),
+  practitionerId: z.string().optional(),
+  practitionerName: z.string().optional(),
+})
+
+export type CreateEncounterPayload = z.infer<typeof createEncounterSchema>
+
+export const assessmentSchema = z.object({
+  sistole: z.number().optional(),
+  diastole: z.number().optional(),
+  heartRate: z.number().optional(),
+  temperature: z.number().optional(),
+  respiratoryRate: z.number().optional(),
+  diagnosis: z.string().optional(),
+  diagnosisCode: z.string().optional(),
+  notes: z.string().optional(),
+})
+
+export const doctorAssessmentInputSchema = z.object({
+  encounterId: z.string().uuid(),
+  assessment: assessmentSchema,
+  actionType: z
+    .enum([
+      'rujukan_internal',
+      'rujukan_eksternal',
+      'penunjang',
+      'rawat_inap',
+      'resep_obat',
+      'none',
+    ])
+    .default('none'),
+  actionDetails: z.record(z.string(), z.unknown()).optional(),
+})
+
+export type DoctorAssessmentInput = z.infer<typeof doctorAssessmentInputSchema>
+
+export async function listEncounters(
+  organization: SatusehatOrganization,
+  filters: {
+    locationIdentifier?: string
+    status?: (typeof encounters.$inferSelect)['status']
+    date?: string
+    encounterType?: 'ambulatory' | 'inpatient'
+    ward?: string
+    patientId?: string
+    pharmacyQueue?: boolean
+    pharmacyStatus?: string
+  } = {},
+) {
+  const conditions = [eq(encounters.satusehatOrganization, organization)]
+
+  // Filter for pharmacy queue: has prescription / actionType = 'resep_obat'
+  if (filters.pharmacyQueue) {
+    conditions.push(
+      or(
+        eq(encounters.actionType, 'resep_obat'),
+        isNotNull(encounters.prescription),
+      ),
+    )
+  }
+
+  if (filters.pharmacyStatus && filters.pharmacyStatus !== 'ALL') {
+    conditions.push(eq(encounters.pharmacyStatus, filters.pharmacyStatus))
+  }
+
+  // Automatically filter out finished encounters older than 24 hours (unless specifically queried)
+  if (!filters.patientId && !filters.status) {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
+    conditions.push(
+      or(
+        ne(encounters.status, 'finished'),
+        gte(encounters.updatedAt, twentyFourHoursAgo),
+      ),
+    )
+  }
+
+  if (filters.encounterType) {
+    conditions.push(eq(encounters.encounterType, filters.encounterType))
+  }
+
+  if (filters.ward && filters.ward !== 'ALL') {
+    conditions.push(eq(encounters.ward, filters.ward))
+  }
+
+  if (filters.locationIdentifier && filters.locationIdentifier !== 'ALL') {
+    conditions.push(eq(encounters.locationIdentifier, filters.locationIdentifier))
+  }
+
+  if (filters.status) {
+    conditions.push(eq(encounters.status, filters.status))
+  }
+
+  if (filters.patientId) {
+    conditions.push(eq(encounters.patientId, filters.patientId))
+  }
+
+  return db
+    .select({
+      id: encounters.id,
+      resourceType: encounters.resourceType,
+      satusehatOrganization: encounters.satusehatOrganization,
+      satusehatId: encounters.satusehatId,
+      patientId: encounters.patientId,
+      patientSatusehatId: encounters.patientSatusehatId,
+      patientName: encounters.patientName,
+      patientNik: encounters.patientNik,
+      queueNumber: encounters.queueNumber,
+      locationId: encounters.locationId,
+      locationName: encounters.locationName,
+      locationIdentifier: encounters.locationIdentifier,
+      practitionerId: encounters.practitionerId,
+      practitionerName: encounters.practitionerName,
+      status: encounters.status,
+      complaint: encounters.complaint,
+      periodStart: encounters.periodStart,
+      periodEnd: encounters.periodEnd,
+      encounterType: encounters.encounterType,
+      ward: encounters.ward,
+      room: encounters.room,
+      assessment: encounters.assessment,
+      actionType: encounters.actionType,
+      actionDetails: encounters.actionDetails,
+      satusehatObservationIds: encounters.satusehatObservationIds,
+      satusehatConditionId: encounters.satusehatConditionId,
+      satusehatMedicationRequestId: encounters.satusehatMedicationRequestId,
+      satusehatServiceRequestId: encounters.satusehatServiceRequestId,
+      // Pharmacy fields
+      prescription: encounters.prescription,
+      pharmacyStatus: encounters.pharmacyStatus,
+      pharmacyIssueMessage: encounters.pharmacyIssueMessage,
+      pharmacyIssueAt: encounters.pharmacyIssueAt,
+      pharmacyDispensedAt: encounters.pharmacyDispensedAt,
+      createdAt: encounters.createdAt,
+      updatedAt: encounters.updatedAt,
+      // Patient Demographics
+      patientBirthDate: patients.birthDate,
+      patientGender: patients.gender,
+      patientHealthHistory: patients.healthHistory,
+      patientAllergyHistory: patients.allergyHistory,
+    })
+    .from(encounters)
+    .leftJoin(patients, eq(encounters.patientId, patients.id))
+    .where(and(...conditions))
+    .orderBy(asc(encounters.queueNumber), desc(encounters.createdAt))
+}
+
+export async function getPatientEncountersHistory(
+  organization: SatusehatOrganization,
+  patientId: string,
+) {
+  return db
+    .select({
+      id: encounters.id,
+      resourceType: encounters.resourceType,
+      satusehatOrganization: encounters.satusehatOrganization,
+      satusehatId: encounters.satusehatId,
+      patientId: encounters.patientId,
+      patientSatusehatId: encounters.patientSatusehatId,
+      patientName: encounters.patientName,
+      patientNik: encounters.patientNik,
+      queueNumber: encounters.queueNumber,
+      locationId: encounters.locationId,
+      locationName: encounters.locationName,
+      locationIdentifier: encounters.locationIdentifier,
+      practitionerId: encounters.practitionerId,
+      practitionerName: encounters.practitionerName,
+      status: encounters.status,
+      complaint: encounters.complaint,
+      periodStart: encounters.periodStart,
+      periodEnd: encounters.periodEnd,
+      encounterType: encounters.encounterType,
+      ward: encounters.ward,
+      room: encounters.room,
+      assessment: encounters.assessment,
+      actionType: encounters.actionType,
+      actionDetails: encounters.actionDetails,
+      satusehatObservationIds: encounters.satusehatObservationIds,
+      satusehatConditionId: encounters.satusehatConditionId,
+      satusehatMedicationRequestId: encounters.satusehatMedicationRequestId,
+      satusehatServiceRequestId: encounters.satusehatServiceRequestId,
+      prescription: encounters.prescription,
+      pharmacyStatus: encounters.pharmacyStatus,
+      pharmacyIssueMessage: encounters.pharmacyIssueMessage,
+      pharmacyIssueAt: encounters.pharmacyIssueAt,
+      pharmacyDispensedAt: encounters.pharmacyDispensedAt,
+      createdAt: encounters.createdAt,
+      updatedAt: encounters.updatedAt,
+      // Patient Demographics
+      patientBirthDate: patients.birthDate,
+      patientGender: patients.gender,
+      patientHealthHistory: patients.healthHistory,
+      patientAllergyHistory: patients.allergyHistory,
+    })
+    .from(encounters)
+    .leftJoin(patients, eq(encounters.patientId, patients.id))
+    .where(
+      and(
+        eq(encounters.satusehatOrganization, organization),
+        eq(encounters.patientId, patientId),
+      ),
+    )
+    .orderBy(desc(encounters.createdAt))
+}
+
+
+export async function generateQueueNumber(
+  organization: SatusehatOrganization,
+  locationIdentifier: string,
+): Promise<string> {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  const countResult = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.satusehatOrganization, organization),
+        eq(encounters.locationIdentifier, locationIdentifier),
+        sql`${encounters.createdAt} >= ${today}`,
+      ),
+    )
+
+  const count = Number(countResult[0]?.count ?? 0) + 1
+  return String(count).padStart(3, '0')
+}
+
+export async function createEncounter(
+  organization: SatusehatOrganization,
+  payload: CreateEncounterPayload,
+) {
+  const [patient] = await db
+    .select()
+    .from(patients)
+    .where(
+      and(
+        eq(patients.id, payload.patientId),
+        eq(patients.satusehatOrganization, organization),
+      ),
+    )
+
+  if (!patient) {
+    throw new Error('Patient not found in this organization')
+  }
+
+  const poliklinik = getPoliklinikByIdentifier(
+    organization,
+    payload.locationIdentifier,
+  )
+
+  if (!poliklinik) {
+    throw new Error(`Invalid poliklinik identifier: ${payload.locationIdentifier}`)
+  }
+
+  const queueNumber = await generateQueueNumber(
+    organization,
+    payload.locationIdentifier,
+  )
+
+  const credentials = getSatusehatCredentials(organization)
+  const examinationDate = payload.examinationTime
+    ? new Date(payload.examinationTime)
+    : new Date()
+  const periodStartIso = examinationDate.toISOString()
+
+  let satusehatEncounterId: string | null = null
+  let satusehatLastSyncedAt: Date | null = null
+  let fhirMeta: Record<string, unknown> | null = null
+
+  // If patient is registered in SATUSEHAT, create Encounter in SATUSEHAT
+  if (patient.satusehatId) {
+    try {
+      const fhirPayload: Record<string, unknown> = {
+        resourceType: 'Encounter',
+        status: 'arrived',
+        class: {
+          system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
+          code: 'AMB',
+          display: 'ambulatory',
+        },
+        subject: {
+          reference: `Patient/${patient.satusehatId}`,
+          display: patient.nameText,
+        },
+        period: {
+          start: periodStartIso,
+        },
+        location: [
+          {
+            location: {
+              reference: `Location/${poliklinik.locationId}`,
+              display: poliklinik.name,
+            },
+          },
+        ],
+        statusHistory: [
+          {
+            status: 'arrived',
+            period: {
+              start: periodStartIso,
+            },
+          },
+        ],
+        serviceProvider: {
+          reference: `Organization/${credentials.organizationId}`,
+        },
+        identifier: [
+          {
+            system: `http://sys-ids.kemkes.go.id/encounter/${credentials.organizationId}`,
+            value: `${poliklinik.identifier}-${queueNumber}`,
+          },
+        ],
+        ...(payload.complaint
+          ? {
+              reasonCode: [
+                {
+                  text: payload.complaint,
+                },
+              ],
+            }
+          : {}),
+      }
+
+      const practitionerId = payload.practitionerId ?? 'N10000001'
+      const practitionerName = payload.practitionerName ?? 'Dokter Bronsig'
+
+      fhirPayload.participant = [
+        {
+          type: [
+            {
+              coding: [
+                {
+                  system:
+                    'http://terminology.hl7.org/CodeSystem/v3-ParticipationType',
+                  code: 'ATND',
+                  display: 'attender',
+                },
+              ],
+            },
+          ],
+          individual: {
+            reference: `Practitioner/${practitionerId}`,
+            display: practitionerName,
+          },
+        },
+      ]
+
+      const remoteRes = await createSatusehatEncounter(organization, fhirPayload)
+      if (remoteRes.body.id && typeof remoteRes.body.id === 'string') {
+        satusehatEncounterId = remoteRes.body.id
+        satusehatLastSyncedAt = new Date()
+        fhirMeta = (remoteRes.body.meta as Record<string, unknown>) ?? null
+      }
+    } catch (syncError) {
+      logger.warn('encounter.satusehat_sync_failed_saved_locally', {
+        organization,
+        error: syncError instanceof Error ? syncError.message : String(syncError),
+      })
+    }
+  }
+
+  const [savedEncounter] = await db
+    .insert(encounters)
+    .values({
+      satusehatOrganization: organization,
+      satusehatId: satusehatEncounterId,
+      patientId: patient.id,
+      patientSatusehatId: patient.satusehatId,
+      patientName: patient.nameText,
+      patientNik: patient.nik,
+      queueNumber,
+      locationId: poliklinik.locationId,
+      locationName: poliklinik.name,
+      locationIdentifier: poliklinik.identifier,
+      complaint: payload.complaint ?? null,
+      practitionerId: payload.practitionerId ?? null,
+      practitionerName: payload.practitionerName ?? null,
+      status: 'arrived',
+      periodStart: examinationDate,
+      meta: fhirMeta,
+      satusehatLastSyncedAt,
+    })
+    .returning()
+
+  logger.success('encounter.created', {
+    encounterId: savedEncounter.id,
+    queueNumber,
+    location: poliklinik.name,
+    satusehatEncounterId,
+  })
+
+  return savedEncounter
+}
+
+export async function updateEncounterStatus(
+  organization: SatusehatOrganization,
+  encounterId: string,
+  status: (typeof encounters.$inferSelect)['status'],
+) {
+  const [encounter] = await db
+    .select()
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.id, encounterId),
+        eq(encounters.satusehatOrganization, organization),
+      ),
+    )
+
+  if (!encounter) {
+    throw new Error('Encounter not found')
+  }
+
+  const now = new Date()
+  const periodEnd = status === 'finished' || status === 'cancelled' ? now : encounter.periodEnd
+
+  // Sync update to SATUSEHAT if remote id exists
+  if (encounter.satusehatId) {
+    try {
+      const credentials = getSatusehatCredentials(organization)
+      const updatePayload: Record<string, unknown> = {
+        resourceType: 'Encounter',
+        id: encounter.satusehatId,
+        status,
+        class: {
+          system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
+          code: 'AMB',
+          display: 'ambulatory',
+        },
+        subject: {
+          reference: `Patient/${encounter.patientSatusehatId}`,
+          display: encounter.patientName,
+        },
+        period: {
+          start: encounter.periodStart.toISOString(),
+          ...(periodEnd ? { end: periodEnd.toISOString() } : {}),
+        },
+        location: [
+          {
+            location: {
+              reference: `Location/${encounter.locationId}`,
+              display: encounter.locationName,
+            },
+          },
+        ],
+        participant: [
+          {
+            type: [
+              {
+                coding: [
+                  {
+                    system:
+                      'http://terminology.hl7.org/CodeSystem/v3-ParticipationType',
+                    code: 'ATND',
+                    display: 'attender',
+                  },
+                ],
+              },
+            ],
+            individual: {
+              reference: `Practitioner/${encounter.practitionerId ?? 'N10000001'}`,
+              display: encounter.practitionerName ?? 'Dokter Bronsig',
+            },
+          },
+        ],
+        serviceProvider: {
+          reference: `Organization/${credentials.organizationId}`,
+        },
+        identifier: [
+          {
+            system: `http://sys-ids.kemkes.go.id/encounter/${credentials.organizationId}`,
+            value: `${encounter.locationIdentifier}-${encounter.queueNumber}`,
+          },
+        ],
+      }
+
+      await updateSatusehatEncounter(organization, encounter.satusehatId, updatePayload)
+    } catch (syncError) {
+      logger.warn('encounter.update_satusehat_sync_failed', {
+        encounterId,
+        error: syncError instanceof Error ? syncError.message : String(syncError),
+      })
+    }
+  }
+
+  const [updated] = await db
+    .update(encounters)
+    .set({
+      status,
+      periodEnd,
+      satusehatLastSyncedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(encounters.id, encounterId))
+    .returning()
+
+  return updated
+}
+
+export async function submitDoctorAssessment(
+  organization: SatusehatOrganization,
+  payload: DoctorAssessmentInput,
+) {
+  const [encounter] = await db
+    .select()
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.id, payload.encounterId),
+        eq(encounters.satusehatOrganization, organization),
+      ),
+    )
+
+  if (!encounter) {
+    throw new Error('Encounter not found')
+  }
+
+  const [patient] = await db
+    .select()
+    .from(patients)
+    .where(
+      and(
+        eq(patients.id, encounter.patientId),
+        eq(patients.satusehatOrganization, organization),
+      ),
+    )
+
+  if (!patient) {
+    throw new Error('Patient not found')
+  }
+
+  const credentials = getSatusehatCredentials(organization)
+  const obsIds: string[] = []
+  let satusehatConditionId: string | null = null
+  let satusehatMedicationRequestId: string | null = null
+  let satusehatServiceRequestId: string | null = null
+  let createdInpatientEncounter: typeof encounters.$inferSelect | null = null
+
+  // 1. If patient & encounter have SATUSEHAT IDs, create Observations & Condition
+  if (patient.satusehatId && encounter.satusehatId) {
+    const practitionerRef = `Practitioner/${encounter.practitionerId ?? 'N10000001'}`
+    const nowIso = new Date().toISOString()
+
+    try {
+      // 1a. Blood Pressure Observation
+      if (payload.assessment.sistole && payload.assessment.diastole) {
+        const bpObs = {
+          resourceType: 'Observation',
+          status: 'final',
+          category: [
+            {
+              coding: [
+                {
+                  system:
+                    'http://terminology.hl7.org/CodeSystem/observation-category',
+                  code: 'vital-signs',
+                  display: 'Vital Signs',
+                },
+              ],
+            },
+          ],
+          code: {
+            coding: [
+              {
+                system: 'http://loinc.org',
+                code: '85354-9',
+                display: 'Blood pressure panel with all children optional',
+              },
+            ],
+            text: 'Tekanan Darah',
+          },
+          subject: {
+            reference: `Patient/${patient.satusehatId}`,
+            display: patient.nameText,
+          },
+          encounter: {
+            reference: `Encounter/${encounter.satusehatId}`,
+          },
+          effectiveDateTime: nowIso,
+          issued: nowIso,
+          performer: [
+            {
+              reference: practitionerRef,
+              display: encounter.practitionerName ?? 'Dokter Pemeriksa',
+            },
+          ],
+          component: [
+            {
+              code: {
+                coding: [
+                  {
+                    system: 'http://loinc.org',
+                    code: '8480-6',
+                    display: 'Systolic blood pressure',
+                  },
+                ],
+              },
+              valueQuantity: {
+                value: payload.assessment.sistole,
+                unit: 'mm[Hg]',
+                system: 'http://unitsofmeasure.org',
+                code: 'mm[Hg]',
+              },
+            },
+            {
+              code: {
+                coding: [
+                  {
+                    system: 'http://loinc.org',
+                    code: '8462-4',
+                    display: 'Diastolic blood pressure',
+                  },
+                ],
+              },
+              valueQuantity: {
+                value: payload.assessment.diastole,
+                unit: 'mm[Hg]',
+                system: 'http://unitsofmeasure.org',
+                code: 'mm[Hg]',
+              },
+            },
+          ],
+        }
+        const res = await createSatusehatObservation(organization, bpObs)
+        if (res.body.id && typeof res.body.id === 'string') {
+          obsIds.push(res.body.id)
+        }
+      }
+
+      // 1b. Heart Rate Observation
+      if (payload.assessment.heartRate) {
+        const hrObs = {
+          resourceType: 'Observation',
+          status: 'final',
+          category: [
+            {
+              coding: [
+                {
+                  system:
+                    'http://terminology.hl7.org/CodeSystem/observation-category',
+                  code: 'vital-signs',
+                  display: 'Vital Signs',
+                },
+              ],
+            },
+          ],
+          code: {
+            coding: [
+              {
+                system: 'http://loinc.org',
+                code: '8867-4',
+                display: 'Heart rate',
+              },
+            ],
+            text: 'Denyut Nadi',
+          },
+          subject: {
+            reference: `Patient/${patient.satusehatId}`,
+            display: patient.nameText,
+          },
+          encounter: {
+            reference: `Encounter/${encounter.satusehatId}`,
+          },
+          effectiveDateTime: nowIso,
+          issued: nowIso,
+          performer: [
+            {
+              reference: practitionerRef,
+              display: encounter.practitionerName ?? 'Dokter Pemeriksa',
+            },
+          ],
+          valueQuantity: {
+            value: payload.assessment.heartRate,
+            unit: 'beats/minute',
+            system: 'http://unitsofmeasure.org',
+            code: '/min',
+          },
+        }
+        const res = await createSatusehatObservation(organization, hrObs)
+        if (res.body.id && typeof res.body.id === 'string') {
+          obsIds.push(res.body.id)
+        }
+      }
+
+      // 1c. Temperature Observation
+      if (payload.assessment.temperature) {
+        const tempObs = {
+          resourceType: 'Observation',
+          status: 'final',
+          category: [
+            {
+              coding: [
+                {
+                  system:
+                    'http://terminology.hl7.org/CodeSystem/observation-category',
+                  code: 'vital-signs',
+                  display: 'Vital Signs',
+                },
+              ],
+            },
+          ],
+          code: {
+            coding: [
+              {
+                system: 'http://loinc.org',
+                code: '8310-5',
+                display: 'Body temperature',
+              },
+            ],
+            text: 'Suhu Tubuh',
+          },
+          subject: {
+            reference: `Patient/${patient.satusehatId}`,
+            display: patient.nameText,
+          },
+          encounter: {
+            reference: `Encounter/${encounter.satusehatId}`,
+          },
+          effectiveDateTime: nowIso,
+          issued: nowIso,
+          performer: [
+            {
+              reference: practitionerRef,
+              display: encounter.practitionerName ?? 'Dokter Pemeriksa',
+            },
+          ],
+          valueQuantity: {
+            value: payload.assessment.temperature,
+            unit: 'Cel',
+            system: 'http://unitsofmeasure.org',
+            code: 'Cel',
+          },
+        }
+        const res = await createSatusehatObservation(organization, tempObs)
+        if (res.body.id && typeof res.body.id === 'string') {
+          obsIds.push(res.body.id)
+        }
+      }
+
+      // 1d. Respiratory Rate Observation
+      if (payload.assessment.respiratoryRate) {
+        const respObs = {
+          resourceType: 'Observation',
+          status: 'final',
+          category: [
+            {
+              coding: [
+                {
+                  system:
+                    'http://terminology.hl7.org/CodeSystem/observation-category',
+                  code: 'vital-signs',
+                  display: 'Vital Signs',
+                },
+              ],
+            },
+          ],
+          code: {
+            coding: [
+              {
+                system: 'http://loinc.org',
+                code: '9279-1',
+                display: 'Respiratory rate',
+              },
+            ],
+            text: 'Laju Pernapasan',
+          },
+          subject: {
+            reference: `Patient/${patient.satusehatId}`,
+            display: patient.nameText,
+          },
+          encounter: {
+            reference: `Encounter/${encounter.satusehatId}`,
+          },
+          effectiveDateTime: nowIso,
+          issued: nowIso,
+          performer: [
+            {
+              reference: practitionerRef,
+              display: encounter.practitionerName ?? 'Dokter Pemeriksa',
+            },
+          ],
+          valueQuantity: {
+            value: payload.assessment.respiratoryRate,
+            unit: 'breaths/minute',
+            system: 'http://unitsofmeasure.org',
+            code: '/min',
+          },
+        }
+        const res = await createSatusehatObservation(organization, respObs)
+        if (res.body.id && typeof res.body.id === 'string') {
+          obsIds.push(res.body.id)
+        }
+      }
+
+      // 1d. Condition (Diagnosis)
+      if (payload.assessment.diagnosis) {
+        const condPayload = {
+          resourceType: 'Condition',
+          clinicalStatus: {
+            coding: [
+              {
+                system:
+                  'http://terminology.hl7.org/CodeSystem/condition-clinical',
+                code: 'active',
+                display: 'Active',
+              },
+            ],
+          },
+          category: [
+            {
+              coding: [
+                {
+                  system:
+                    'http://terminology.hl7.org/CodeSystem/condition-category',
+                  code: 'encounter-diagnosis',
+                  display: 'Encounter Diagnosis',
+                },
+              ],
+            },
+          ],
+          code: {
+            coding: payload.assessment.diagnosisCode
+              ? [
+                  {
+                    system: 'http://hl7.org/fhir/sid/icd-10',
+                    code: payload.assessment.diagnosisCode,
+                    display: payload.assessment.diagnosis,
+                  },
+                ]
+              : undefined,
+            text: payload.assessment.diagnosis,
+          },
+          subject: {
+            reference: `Patient/${patient.satusehatId}`,
+            display: patient.nameText,
+          },
+          encounter: {
+            reference: `Encounter/${encounter.satusehatId}`,
+          },
+        }
+        const condRes = await createSatusehatCondition(organization, condPayload)
+        if (condRes.body.id && typeof condRes.body.id === 'string') {
+          satusehatConditionId = condRes.body.id
+        }
+      }
+
+      // 1e. MedicationRequest (Resep Obat)
+      if (payload.actionType === 'resep_obat' && payload.actionDetails?.prescription) {
+        const medReqPayload = {
+          resourceType: 'MedicationRequest',
+          status: 'active',
+          intent: 'order',
+          subject: {
+            reference: `Patient/${patient.satusehatId}`,
+            display: patient.nameText,
+          },
+          encounter: {
+            reference: `Encounter/${encounter.satusehatId}`,
+          },
+          authoredOn: nowIso,
+          requester: {
+            reference: practitionerRef,
+            display: encounter.practitionerName ?? 'Dokter Pemeriksa',
+          },
+          medicationCodeableConcept: {
+            text: String(payload.actionDetails.prescription),
+          },
+        }
+        const medRes = await createSatusehatMedicationRequest(organization, medReqPayload)
+        if (medRes.body.id && typeof medRes.body.id === 'string') {
+          satusehatMedicationRequestId = medRes.body.id
+        }
+      }
+
+      // 1f. ServiceRequest (Rujukan / Penunjang)
+      if (
+        payload.actionType === 'rujukan_internal' ||
+        payload.actionType === 'rujukan_eksternal' ||
+        payload.actionType === 'penunjang'
+      ) {
+        const srvPayload = {
+          resourceType: 'ServiceRequest',
+          status: 'active',
+          intent: 'order',
+          subject: {
+            reference: `Patient/${patient.satusehatId}`,
+            display: patient.nameText,
+          },
+          encounter: {
+            reference: `Encounter/${encounter.satusehatId}`,
+          },
+          authoredOn: nowIso,
+          requester: {
+            reference: practitionerRef,
+            display: encounter.practitionerName ?? 'Dokter Pemeriksa',
+          },
+          code: {
+            text:
+              payload.actionType === 'penunjang'
+                ? `Pemeriksaan Penunjang: ${String(payload.actionDetails?.testName || 'Lab/Radiologi')}`
+                : payload.actionType === 'rujukan_internal'
+                  ? `Rujukan Internal ke Poli ${String(payload.actionDetails?.targetPoli || '')}`
+                  : `Rujukan Eksternal ke ${String(payload.actionDetails?.targetHospital || '')} - ${String(payload.actionDetails?.targetPoli || '')}`,
+          },
+        }
+        const srvRes = await createSatusehatServiceRequest(organization, srvPayload)
+        if (srvRes.body.id && typeof srvRes.body.id === 'string') {
+          satusehatServiceRequestId = srvRes.body.id
+        }
+      }
+    } catch (syncError) {
+      logger.warn('doctor_assessment.satusehat_sync_warning', {
+        encounterId: encounter.id,
+        error: syncError instanceof Error ? syncError.message : String(syncError),
+      })
+    }
+  }
+
+  // 2. If Action is Rawat Inap, create an Inpatient Encounter in SATUSEHAT & DB
+  if (payload.actionType === 'rawat_inap') {
+    const wardName = String(payload.actionDetails?.ward || 'VIP 1')
+    const roomName = String(payload.actionDetails?.room || wardName)
+    const nowIso = new Date().toISOString()
+    let satusehatRanapId: string | null = null
+
+    if (patient.satusehatId) {
+      try {
+        const ranapPayload = {
+          resourceType: 'Encounter',
+          status: 'in-progress',
+          class: {
+            system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
+            code: 'IMP',
+            display: 'inpatient encounter',
+          },
+          subject: {
+            reference: `Patient/${patient.satusehatId}`,
+            display: patient.nameText,
+          },
+          period: {
+            start: nowIso,
+          },
+          statusHistory: [
+            {
+              status: 'in-progress',
+              period: {
+                start: nowIso,
+              },
+            },
+          ],
+          location: [
+            {
+              location: {
+                reference: `Location/${encounter.locationId}`,
+                display: `Ruang Rawat Inap - ${wardName}`,
+              },
+            },
+          ],
+          participant: [
+            {
+              type: [
+                {
+                  coding: [
+                    {
+                      system:
+                        'http://terminology.hl7.org/CodeSystem/v3-ParticipationType',
+                      code: 'ATND',
+                      display: 'attender',
+                    },
+                  ],
+                },
+              ],
+              individual: {
+                reference: `Practitioner/${encounter.practitionerId ?? 'N10000001'}`,
+                display: encounter.practitionerName ?? 'Dokter Pemeriksa',
+              },
+            },
+          ],
+          serviceProvider: {
+            reference: `Organization/${credentials.organizationId}`,
+          },
+          identifier: [
+            {
+              system: `http://sys-ids.kemkes.go.id/encounter/${credentials.organizationId}`,
+              value: `RANAP-${wardName.replace(/\s+/g, '-')}-${Date.now()}`,
+            },
+          ],
+          reasonCode: [
+            {
+              text:
+                payload.assessment.diagnosis ||
+                encounter.complaint ||
+                'Rawat Inap',
+            },
+          ],
+        }
+        const ranapRes = await createSatusehatEncounter(organization, ranapPayload)
+        if (ranapRes.body.id && typeof ranapRes.body.id === 'string') {
+          satusehatRanapId = ranapRes.body.id
+        }
+      } catch (ranapError) {
+        logger.warn('inpatient.satusehat_ranap_sync_warning', {
+          error: ranapError instanceof Error ? ranapError.message : String(ranapError),
+        })
+      }
+    }
+
+    const [savedRanap] = await db
+      .insert(encounters)
+      .values({
+        satusehatOrganization: organization,
+        satusehatId: satusehatRanapId,
+        patientId: patient.id,
+        patientSatusehatId: patient.satusehatId,
+        patientName: patient.nameText,
+        patientNik: patient.nik,
+        queueNumber: 'RANAP',
+        locationId: encounter.locationId,
+        locationName: `Rawat Inap - ${wardName}`,
+        locationIdentifier: 'RAWAT-INAP',
+        encounterType: 'inpatient',
+        ward: wardName,
+        room: roomName,
+        status: 'in-progress',
+        complaint: payload.assessment.diagnosis || encounter.complaint,
+        practitionerId: encounter.practitionerId,
+        practitionerName: encounter.practitionerName,
+        satusehatConditionId,
+        periodStart: new Date(),
+        actionType: 'rawat_inap',
+        actionDetails: payload.actionDetails ?? null,
+      })
+      .returning()
+
+    createdInpatientEncounter = savedRanap
+  }
+
+  const prescriptionText =
+    payload.actionType === 'resep_obat' && payload.actionDetails?.prescription
+      ? String(payload.actionDetails.prescription)
+      : null
+
+  // 3. Update the Current Outpatient Encounter to Finished + Save Assessment
+  const [updatedEncounter] = await db
+    .update(encounters)
+    .set({
+      status: 'finished',
+      periodEnd: new Date(),
+      assessment: payload.assessment,
+      actionType: payload.actionType,
+      actionDetails: payload.actionDetails ?? null,
+      prescription: prescriptionText,
+      pharmacyStatus: prescriptionText ? 'pending' : null,
+      pharmacyIssueMessage: null,
+      satusehatObservationIds: obsIds.length > 0 ? obsIds : null,
+      satusehatConditionId,
+      satusehatMedicationRequestId,
+      satusehatServiceRequestId,
+      satusehatLastSyncedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(encounters.id, payload.encounterId))
+    .returning()
+
+  // 4. Also update patient's health history summary in DB
+  const historyEntry = `[${new Date().toLocaleDateString('id-ID')}] ${encounter.locationName}: ${payload.assessment.diagnosis || encounter.complaint || 'Pemeriksaan'}`
+  const existingHistory = patient.healthHistory ? `${patient.healthHistory}\n${historyEntry}` : historyEntry
+
+  await db
+    .update(patients)
+    .set({
+      healthHistory: existingHistory,
+      updatedAt: new Date(),
+    })
+    .where(eq(patients.id, patient.id))
+
+  logger.success('doctor_assessment.completed', {
+    encounterId: updatedEncounter.id,
+    actionType: payload.actionType,
+    inpatientCreated: Boolean(createdInpatientEncounter),
+  })
+
+  return {
+    encounter: updatedEncounter,
+    inpatientEncounter: createdInpatientEncounter,
+  }
+}
+
+export async function dischargeInpatient(
+  organization: SatusehatOrganization,
+  encounterId: string,
+) {
+  const [encounter] = await db
+    .select()
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.id, encounterId),
+        eq(encounters.satusehatOrganization, organization),
+        eq(encounters.encounterType, 'inpatient'),
+      ),
+    )
+
+  if (!encounter) {
+    throw new Error('Inpatient encounter not found')
+  }
+
+  const now = new Date()
+
+  // Sync discharge to SATUSEHAT if remote id exists
+  if (encounter.satusehatId) {
+    try {
+      const credentials = getSatusehatCredentials(organization)
+      let conditionRef = encounter.satusehatConditionId
+
+      // If condition doesn't exist yet, create a quick discharge condition
+      if (!conditionRef && encounter.patientSatusehatId) {
+        try {
+          const condRes = await createSatusehatCondition(organization, {
+            resourceType: 'Condition',
+            clinicalStatus: {
+              coding: [
+                {
+                  system:
+                    'http://terminology.hl7.org/CodeSystem/condition-clinical',
+                  code: 'active',
+                  display: 'Active',
+                },
+              ],
+            },
+            category: [
+              {
+                coding: [
+                  {
+                    system:
+                      'http://terminology.hl7.org/CodeSystem/condition-category',
+                    code: 'encounter-diagnosis',
+                    display: 'Encounter Diagnosis',
+                  },
+                ],
+              },
+            ],
+            code: {
+              text: encounter.complaint || 'Rawat Inap',
+            },
+            subject: {
+              reference: `Patient/${encounter.patientSatusehatId}`,
+              display: encounter.patientName,
+            },
+            encounter: {
+              reference: `Encounter/${encounter.satusehatId}`,
+            },
+          })
+          if (condRes.body.id && typeof condRes.body.id === 'string') {
+            conditionRef = condRes.body.id
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      const updatePayload = {
+        resourceType: 'Encounter',
+        id: encounter.satusehatId,
+        status: 'finished',
+        class: {
+          system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
+          code: 'IMP',
+          display: 'inpatient encounter',
+        },
+        subject: {
+          reference: `Patient/${encounter.patientSatusehatId}`,
+          display: encounter.patientName,
+        },
+        period: {
+          start: encounter.periodStart.toISOString(),
+          end: now.toISOString(),
+        },
+        statusHistory: [
+          {
+            status: 'in-progress',
+            period: {
+              start: encounter.periodStart.toISOString(),
+              end: now.toISOString(),
+            },
+          },
+          {
+            status: 'finished',
+            period: {
+              start: now.toISOString(),
+              end: now.toISOString(),
+            },
+          },
+        ],
+        location: [
+          {
+            location: {
+              reference: `Location/${encounter.locationId}`,
+              display: `Ruang Rawat Inap - ${encounter.ward || 'VIP'}`,
+            },
+          },
+        ],
+        participant: [
+          {
+            type: [
+              {
+                coding: [
+                  {
+                    system:
+                      'http://terminology.hl7.org/CodeSystem/v3-ParticipationType',
+                    code: 'ATND',
+                    display: 'attender',
+                  },
+                ],
+              },
+            ],
+            individual: {
+              reference: `Practitioner/${encounter.practitionerId ?? 'N10000001'}`,
+              display: encounter.practitionerName ?? 'Dokter Pemeriksa',
+            },
+          },
+        ],
+        serviceProvider: {
+          reference: `Organization/${credentials.organizationId}`,
+        },
+        identifier: [
+          {
+            system: `http://sys-ids.kemkes.go.id/encounter/${credentials.organizationId}`,
+            value: `RANAP-${(encounter.ward || 'VIP').replace(/\s+/g, '-')}-${encounter.createdAt.getTime()}`,
+          },
+        ],
+        reasonCode: [
+          {
+            text: encounter.complaint || 'Rawat Inap',
+          },
+        ],
+        ...(conditionRef
+          ? {
+              diagnosis: [
+                {
+                  condition: {
+                    reference: `Condition/${conditionRef}`,
+                    display: encounter.complaint || 'Rawat Inap',
+                  },
+                  use: {
+                    coding: [
+                      {
+                        system:
+                          'http://terminology.hl7.org/CodeSystem/diagnosis-role',
+                        code: 'AD',
+                        display: 'Admission diagnosis',
+                      },
+                    ],
+                  },
+                  rank: 1,
+                },
+              ],
+            }
+          : {}),
+        hospitalization: {
+          dischargeDisposition: {
+            coding: [
+              {
+                system:
+                  'http://terminology.hl7.org/CodeSystem/discharge-disposition',
+                code: 'home',
+                display: 'Home',
+              },
+            ],
+            text: 'Pulang ke Rumah / Selesai Rawat Inap',
+          },
+        },
+      }
+      await updateSatusehatEncounter(organization, encounter.satusehatId, updatePayload)
+    } catch (syncError) {
+      logger.warn('inpatient_discharge.satusehat_sync_warning', {
+        encounterId,
+        error: syncError instanceof Error ? syncError.message : String(syncError),
+      })
+    }
+  }
+
+  const [discharged] = await db
+    .update(encounters)
+    .set({
+      status: 'finished',
+      periodEnd: now,
+      satusehatLastSyncedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(encounters.id, encounterId))
+    .returning()
+
+  logger.success('inpatient.discharged', {
+    encounterId: discharged.id,
+    patientName: discharged.patientName,
+    ward: discharged.ward,
+  })
+
+  return discharged
+}
+
+export async function reportPharmacyIssue(
+  organization: SatusehatOrganization,
+  encounterId: string,
+  issueMessage: string,
+) {
+  const [encounter] = await db
+    .select()
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.id, encounterId),
+        eq(encounters.satusehatOrganization, organization),
+      ),
+    )
+
+  if (!encounter) {
+    throw new Error('Encounter not found in this organization')
+  }
+
+  const [updated] = await db
+    .update(encounters)
+    .set({
+      pharmacyStatus: 'issue',
+      pharmacyIssueMessage: issueMessage,
+      pharmacyIssueAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(encounters.id, encounterId))
+    .returning()
+
+  logger.warn('pharmacy.issue_reported', {
+    encounterId,
+    patientName: encounter.patientName,
+    message: issueMessage,
+  })
+
+  return updated
+}
+
+export async function reviseDoctorPrescription(
+  organization: SatusehatOrganization,
+  encounterId: string,
+  revisedPrescription: string,
+) {
+  const [encounter] = await db
+    .select()
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.id, encounterId),
+        eq(encounters.satusehatOrganization, organization),
+      ),
+    )
+
+  if (!encounter) {
+    throw new Error('Encounter not found in this organization')
+  }
+
+  // Push updated MedicationRequest to SATUSEHAT if satusehatMedicationRequestId exists
+  if (encounter.satusehatMedicationRequestId) {
+    try {
+      const [patient] = await db
+        .select()
+        .from(patients)
+        .where(eq(patients.id, encounter.patientId))
+
+      if (patient?.satusehatId && encounter.satusehatId) {
+        const practitionerRef = encounter.practitionerId
+          ? `Practitioner/${encounter.practitionerId}`
+          : 'Practitioner/N10000001'
+
+        const medReqPayload = {
+          resourceType: 'MedicationRequest',
+          id: encounter.satusehatMedicationRequestId,
+          status: 'active',
+          intent: 'order',
+          subject: {
+            reference: `Patient/${patient.satusehatId}`,
+            display: patient.nameText,
+          },
+          encounter: {
+            reference: `Encounter/${encounter.satusehatId}`,
+          },
+          authoredOn: new Date().toISOString(),
+          requester: {
+            reference: practitionerRef,
+            display: encounter.practitionerName ?? 'Dokter Pemeriksa',
+          },
+          medicationCodeableConcept: {
+            text: revisedPrescription,
+          },
+        }
+        await updateSatusehatMedicationRequest(
+          organization,
+          encounter.satusehatMedicationRequestId,
+          medReqPayload,
+        )
+      }
+    } catch (syncError) {
+      logger.warn('revise_prescription.satusehat_sync_warning', {
+        encounterId,
+        error: syncError instanceof Error ? syncError.message : String(syncError),
+      })
+    }
+  }
+
+  const existingDetails = (encounter.actionDetails as Record<string, unknown>) || {}
+  const [updated] = await db
+    .update(encounters)
+    .set({
+      prescription: revisedPrescription,
+      pharmacyStatus: 'revised',
+      pharmacyIssueMessage: null,
+      actionDetails: {
+        ...existingDetails,
+        prescription: revisedPrescription,
+      },
+      updatedAt: new Date(),
+    })
+    .where(eq(encounters.id, encounterId))
+    .returning()
+
+  logger.success('prescription.revised', {
+    encounterId,
+    patientName: encounter.patientName,
+    newPrescription: revisedPrescription,
+  })
+
+  return updated
+}
+
+export async function completePharmacyDispense(
+  organization: SatusehatOrganization,
+  encounterId: string,
+) {
+  const [encounter] = await db
+    .select()
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.id, encounterId),
+        eq(encounters.satusehatOrganization, organization),
+      ),
+    )
+
+  if (!encounter) {
+    throw new Error('Encounter not found in this organization')
+  }
+
+  // Push MedicationDispense to SATUSEHAT
+  const [patient] = await db
+    .select()
+    .from(patients)
+    .where(eq(patients.id, encounter.patientId))
+
+  if (patient?.satusehatId && encounter.satusehatId) {
+    try {
+      const nowIso = new Date().toISOString()
+      const dispensePayload = {
+        resourceType: 'MedicationDispense',
+        status: 'completed',
+        ...(encounter.satusehatMedicationRequestId
+          ? {
+              authorizingPrescription: [
+                {
+                  reference: `MedicationRequest/${encounter.satusehatMedicationRequestId}`,
+                },
+              ],
+            }
+          : {}),
+        subject: {
+          reference: `Patient/${patient.satusehatId}`,
+          display: patient.nameText,
+        },
+        context: {
+          reference: `Encounter/${encounter.satusehatId}`,
+        },
+        whenPrepared: nowIso,
+        whenHandedOver: nowIso,
+        note: [
+          {
+            text: encounter.prescription || 'Resep Obat Diserahkan oleh Petugas Farmasi',
+          },
+        ],
+      }
+      await createSatusehatMedicationDispense(organization, dispensePayload)
+    } catch (syncError) {
+      logger.warn('pharmacy_dispense.satusehat_sync_warning', {
+        encounterId,
+        error: syncError instanceof Error ? syncError.message : String(syncError),
+      })
+    }
+  }
+
+  const [completed] = await db
+    .update(encounters)
+    .set({
+      pharmacyStatus: 'completed',
+      pharmacyDispensedAt: new Date(),
+      status: 'finished',
+      periodEnd: encounter.periodEnd || new Date(),
+      satusehatLastSyncedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(encounters.id, encounterId))
+    .returning()
+
+  logger.success('pharmacy.dispensed', {
+    encounterId: completed.id,
+    patientName: completed.patientName,
+  })
+
+  return completed
+}
+
+

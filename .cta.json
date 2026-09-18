@@ -1,0 +1,32 @@
+{
+  "projectName": "mysimrs",
+  "mode": "file-router",
+  "typescript": true,
+  "packageManager": "bun",
+  "includeExamples": false,
+  "tailwind": true,
+  "projectPreset": "default",
+  "addOnOptions": {
+    "drizzle": {
+      "database": "postgresql"
+    }
+  },
+  "git": true,
+  "install": true,
+  "intent": true,
+  "routerOnly": false,
+  "version": 1,
+  "framework": "react",
+  "chosenAddOns": [
+    "eslint",
+    "vercel",
+    "ai",
+    "db",
+    "drizzle",
+    "mcp",
+    "shadcn",
+    "better-auth",
+    "tanstack-query",
+    "store"
+  ]
+}

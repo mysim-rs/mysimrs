@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1789657921704,
+      "tag": "0000_majestic_salo",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1789671113271,
+      "tag": "0001_heavy_the_santerians",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789673668707,
+      "tag": "0002_yellow_hellfire_club",
+      "breakpoints": true
+    }
+  ]
+}
