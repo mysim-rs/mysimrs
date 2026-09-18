@@ -77,6 +77,20 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
   const currentPatientTab = centerTabs.find((t) => t.id === activeTabId)
   const currentNotif = notifications.find((n) => n.id === activeTabId)
 
+  // File explorer displays open documents (empty initially, only List Pasien tab is open)
+  const openedDocFiles = React.useMemo(() => {
+    return centerTabs
+      .filter((t) => t.id !== 'notebook')
+      .map((t) => ({
+        id: t.id,
+        title: t.title,
+        iconType: t.iconType,
+        fileName: t.fileName,
+        badge: t.badge,
+        contentId: t.contentId,
+      }))
+  }, [centerTabs])
+
   return (
     <TooltipProvider delayDuration={200}>
       <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground font-sans select-none antialiased">
@@ -115,6 +129,7 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
               <ByokFileExplorer
                 activeTabId={activeTabId}
                 onOpenDocTab={handleOpenDocTab}
+                files={openedDocFiles}
               />
             )}
           </aside>

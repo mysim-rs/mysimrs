@@ -1,156 +1,79 @@
-import * as React from 'react'
-import { ChevronRight, FileCode, FileText, Folder, FolderGit2 } from 'lucide-react'
+import { FileCode, FileText, FolderGit2, Inbox } from 'lucide-react'
 
 import { ScrollArea } from '#/components/ui/scroll-area'
 import type { CenterDocTab } from '../types'
 
+export interface ExplorerFileItem {
+  id: string
+  title: string
+  iconType: 'markdown' | 'code' | 'notebook' | 'notification' | 'patient' | 'history'
+  fileName: string
+  badge?: string
+  contentId: string
+}
+
 interface ByokFileExplorerProps {
   activeTabId: string
   onOpenDocTab: (tabDef: Omit<CenterDocTab, 'canClose'>) => void
+  files?: ExplorerFileItem[]
 }
 
 export function ByokFileExplorer({
   activeTabId,
   onOpenDocTab,
+  files = [],
 }: ByokFileExplorerProps) {
   return (
     <>
       {/* Header List File */}
-      <div className="h-10 shrink-0 border-b border-border/70 px-3.5 flex items-center text-xs bg-muted/30">
+      <div className="h-10 shrink-0 border-b border-border/70 px-3.5 flex items-center justify-between text-xs bg-muted/30">
         <div className="flex items-center gap-2">
           <FolderGit2 className="size-3.5 text-primary" />
           <span className="font-semibold text-foreground">List File</span>
         </div>
+        {files.length > 0 && (
+          <span className="text-[10px] font-mono text-muted-foreground px-1.5 py-0.2 rounded bg-muted">
+            {files.length}
+          </span>
+        )}
       </div>
 
-      {/* Tree items (Clicking opens tab in center panel) */}
+      {/* Tree items (Empty by default when first opening the screen) */}
       <ScrollArea className="flex-1 p-2 text-xs">
-        <div className="space-y-1">
-          {/* Folder reference */}
-          <button
-            type="button"
-            className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground transition text-left font-medium"
-          >
-            <ChevronRight className="size-3 text-muted-foreground/70" />
-            <Folder className="size-3.5 text-amber-500/80" />
-            <span className="truncate">reference</span>
-          </button>
-
-          {/* File 1: Metodologi */}
-          <button
-            type="button"
-            onClick={() =>
-              onOpenDocTab({
-                id: 'metodologi',
-                title: 'metodologi_subjek_...',
-                iconType: 'markdown',
-                fileName: 'metodologi_subjek_pengumpulan_analisis_bp.md',
-                badge: 'MARKDOWN',
-                contentId: 'metodologi',
-              })
-            }
-            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-all ${
-              activeTabId === 'metodologi'
-                ? 'bg-primary/15 text-primary font-semibold border border-primary/30 shadow-xs'
-                : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-            }`}
-          >
-            <FileText className="size-3.5 text-primary shrink-0" />
-            <span className="truncate">metodologi_subjek_...</span>
-          </button>
-
-          {/* File 2: Perbandingan */}
-          <button
-            type="button"
-            onClick={() =>
-              onOpenDocTab({
-                id: 'perbandingan',
-                title: 'perbandingan_artikel...',
-                iconType: 'markdown',
-                fileName: 'perbandingan_artikel_terkait.md',
-                badge: 'MARKDOWN',
-                contentId: 'perbandingan',
-              })
-            }
-            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-all ${
-              activeTabId === 'perbandingan'
-                ? 'bg-primary/15 text-primary font-semibold border border-primary/30 shadow-xs'
-                : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-            }`}
-          >
-            <FileText className="size-3.5 text-primary/80 shrink-0" />
-            <span className="truncate">perbandingan_artik...</span>
-          </button>
-
-          {/* File 3: Pyproject */}
-          <button
-            type="button"
-            onClick={() =>
-              onOpenDocTab({
-                id: 'pyproject',
-                title: 'pyproject.toml',
-                iconType: 'code',
-                fileName: 'pyproject.toml',
-                badge: 'CONFIG',
-                contentId: 'pyproject',
-              })
-            }
-            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-all ${
-              activeTabId === 'pyproject'
-                ? 'bg-primary/15 text-primary font-semibold border border-primary/30 shadow-xs'
-                : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-            }`}
-          >
-            <FileCode className="size-3.5 text-secondary-foreground shrink-0" />
-            <span className="truncate">pyproject.toml</span>
-          </button>
-
-          {/* File 4: Rumusan Masalah */}
-          <button
-            type="button"
-            onClick={() =>
-              onOpenDocTab({
-                id: 'rumusan',
-                title: 'rumusan_masalah_da...',
-                iconType: 'markdown',
-                fileName: 'rumusan_masalah_dan_hipotesis.md',
-                badge: 'MARKDOWN',
-                contentId: 'rumusan',
-              })
-            }
-            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-all ${
-              activeTabId === 'rumusan'
-                ? 'bg-primary/15 text-primary font-semibold border border-primary/30 shadow-xs'
-                : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-            }`}
-          >
-            <FileText className="size-3.5 text-primary/80 shrink-0" />
-            <span className="truncate">rumusan_masalah_da...</span>
-          </button>
-
-          {/* File 5: Urgensi */}
-          <button
-            type="button"
-            onClick={() =>
-              onOpenDocTab({
-                id: 'urgensi',
-                title: 'urgensi_dan_kontribu...',
-                iconType: 'markdown',
-                fileName: 'urgensi_dan_kontribusi_penelitian_bp.md',
-                badge: 'MARKDOWN',
-                contentId: 'urgensi',
-              })
-            }
-            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-all ${
-              activeTabId === 'urgensi'
-                ? 'bg-primary/15 text-primary font-semibold border border-primary/30 shadow-xs'
-                : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-            }`}
-          >
-            <FileText className="size-3.5 text-primary shrink-0" />
-            <span className="truncate">urgensi_dan_kontri...</span>
-          </button>
-        </div>
+        {files.length === 0 ? (
+          <div className="flex flex-col items-center justify-center min-h-48 p-4 text-center text-muted-foreground">
+            <Inbox className="size-8 text-muted-foreground/30 mb-2 stroke-[1.5]" />
+            <p className="font-medium text-xs text-foreground/80">Tidak ada berkas</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+              Berkas rekam medis yang dibuka akan muncul di sini.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {files.map((file) => {
+              const isActive = activeTabId === file.id
+              return (
+                <button
+                  key={file.id}
+                  type="button"
+                  onClick={() => onOpenDocTab(file)}
+                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-all ${
+                    isActive
+                      ? 'bg-primary/15 text-primary font-semibold border border-primary/30 shadow-xs'
+                      : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                  }`}
+                >
+                  {file.iconType === 'code' ? (
+                    <FileCode className="size-3.5 text-secondary-foreground shrink-0" />
+                  ) : (
+                    <FileText className="size-3.5 text-primary shrink-0" />
+                  )}
+                  <span className="truncate">{file.title}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </ScrollArea>
     </>
   )
