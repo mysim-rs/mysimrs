@@ -59,9 +59,10 @@ export interface ChatMessage {
     isExecuted?: boolean
   }
   steps?: Array<{
-    type: 'decision' | 'write' | 'method'
+    type: 'decision' | 'write' | 'method' | 'observation' | 'reflection'
     title: string
     detail: string
+    status?: 'success' | 'failed' | 'retry' | 'pending'
     targetTabId?: string
     viewLink?: string
   }>

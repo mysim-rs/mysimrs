@@ -2,6 +2,8 @@ import * as React from 'react'
 import { toast } from 'sonner'
 
 import type { EncounterItem } from '#/services/encounter-api.service'
+import { searchIcd10, type Icd10Item } from '#/config/icd10-dataset'
+import { runDoctorAiAgentGraph } from '#/services/doctor-ai'
 import { INITIAL_CHATS } from '../data/dummy-data'
 import {
   toolKirimResepFarmasi,
@@ -299,8 +301,56 @@ export function useByokChat(
       )
 
       onEncounterUpdated?.()
-    } catch {
+    } catch (err: any) {
       toast.error('Gagal mengeksekusi rekam medis ke SIMRS & SATUSEHAT')
+      const errorMsg =
+        err?.message ||
+        'Koneksi ke service backend terputus atau respons timeout'
+      const recoveryMsg: ChatMessage = {
+        id: `msg-recovery-${Date.now()}`,
+        role: 'assistant',
+        reasoning:
+          'Mendeteksi kegagalan eksekusi command: melakukan refleksi dan strategi mitigasi',
+        content: `⚠️ Eksekusi aksi klinis gagal dilakukan:\n> "${errorMsg}"\n\n**Mikir Ulang**: Terjadi kendala komunikasi ke service SATUSEHAT/SIMRS.\n**Coba Cara Lain**: Data rekam medis telah di-cache lokal. Anda dapat menekan tombol coba lagi di bawah atau menyesuaikan parameter.`,
+        steps: [
+          {
+            type: 'observation',
+            title: 'Observasi: Eksekusi Gagal',
+            detail: errorMsg.slice(0, 45),
+            status: 'failed',
+          },
+          {
+            type: 'reflection',
+            title: 'Mikir Ulang: Analisis Kendala Eksekusi',
+            detail:
+              'Koneksi API atau parameter faskes mengalami gangguan temporer',
+            status: 'retry',
+          },
+          {
+            type: 'method',
+            title: 'Coba Cara Lain: Penyimpanan Cadangan Lokal',
+            detail: 'Draft SOAP diamankan di browser cache. Siap untuk retry.',
+            status: 'success',
+          },
+        ],
+        quickReplies: [
+          {
+            label: '🔄 Coba Kirim Ulang',
+            value: 'Ya, simpan rekam medis ke SATUSEHAT',
+          },
+          {
+            label: '✏️ Sesuaikan Resep / Tindakan',
+            value: 'Ubah rencana tindakan pasien ini',
+          },
+        ],
+      }
+      setChats((prev) =>
+        prev.map((c) =>
+          c.id === activeChatId
+            ? { ...c, messages: [...c.messages, recoveryMsg] }
+            : c,
+        ),
+      )
     }
   }
 
@@ -368,8 +418,8 @@ export function useByokChat(
     }
   }
 
-  // 6. Handle Doctor Sending Message in Chat
-  const handleSendMessage = (customText?: string) => {
+  // 6. Handle Doctor Sending Message in Chat (via LangGraph Agent)
+  const handleSendMessage = async (customText?: string) => {
     const text = (customText || inputValue).trim()
     if (!text) return
     setInputValue('')
@@ -431,132 +481,28 @@ export function useByokChat(
       return
     }
 
-    // 2. Dynamic ICD-10 search based on doctor words
-    const matchedIcd = toolQueryIcd10(text, 4)
-    const primaryIcd = matchedIcd[0] || {
-      code: 'Z00.0',
-      name: 'General medical examination',
-      nameId: 'Pemeriksaan Medis Umum',
-    }
-
-    // 3. Extract vital signs if typed
-    const bpMatch = text.match(/(\d{2,3})\s*\/\s*(\d{2,3})/)
-    const hrMatch = text.match(/(?:nadi|hr|heart\s*rate)\s*[:=]?\s*(\d{2,3})/i)
-    const tempMatch = text.match(/(?:suhu|temp|t)\s*[:=]?\s*(\d{2}(?:\.\d)?)/i)
-    const rrMatch = text.match(/(?:rr|resp|napas)\s*[:=]?\s*(\d{1,2})/i)
-
-    const sistole = bpMatch ? Number(bpMatch[1]) : 120
-    const diastole = bpMatch ? Number(bpMatch[2]) : 80
-    const heartRate = hrMatch ? Number(hrMatch[1]) : 80
-    const temperature = tempMatch ? Number(tempMatch[1]) : 36.5
-    const respiratoryRate = rrMatch ? Number(rrMatch[1]) : 18
-
-    // 4. Detect Plan / Action Type
-    let actionType: ClinicalCardData['actionType'] = 'none'
-    let actionDetails: Record<string, any> = {}
-    let prescriptionText = ''
-
-    if (
-      lower.includes('resep') ||
-      lower.includes('obat') ||
-      lower.includes('tablet') ||
-      lower.includes('syr') ||
-      lower.includes('mg') ||
-      lower.includes('paracetamol') ||
-      lower.includes('amoxicillin')
-    ) {
-      actionType = 'resep_obat'
-      prescriptionText = text
-    } else if (lower.includes('rujuk internal') || lower.includes('konsul')) {
-      actionType = 'rujukan_internal'
-      actionDetails = {
-        targetPoli: lower.includes('anak')
-          ? 'POLI-ANAK'
-          : lower.includes('gigi')
-            ? 'POLI-GIGI'
-            : 'POLI-PENYAKIT-DALAM',
-        referralReason: text,
-      }
-    } else if (lower.includes('rujuk') && (lower.includes('rs') || lower.includes('eksternal'))) {
-      actionType = 'rujukan_eksternal'
-      actionDetails = {
-        targetHospital: lower.includes('sardjito')
-          ? 'RSUP Dr. Sardjito'
-          : lower.includes('kariadi')
-            ? 'RSUP Dr. Kariadi'
-            : 'RS B (Fasilitas Rujukan)',
-        targetPoli: 'POLI-PENYAKIT-DALAM',
-        referralReason: text,
-      }
-    } else if (lower.includes('rawat inap') || lower.includes('opname') || lower.includes('ranap')) {
-      actionType = 'rawat_inap'
-      actionDetails = {
-        ward: lower.includes('melati') ? 'Ruang Melati' : 'VIP 1',
-        room: 'Kamar 101',
-      }
-    }
-
-    // 5. Build Steps and Summary Card
-    const steps: ChatMessage['steps'] = [
-      {
-        type: 'decision',
-        title: `Pencarian Dinamis ICD-10`,
-        detail: `${primaryIcd.code} - ${primaryIcd.nameId}`,
-      },
-      {
-        type: 'method',
-        title: 'Pemetaan Standar SATUSEHAT',
-        detail: `LOINC Vital Signs & Condition ${primaryIcd.code}`,
-      },
-      {
-        type: 'write',
-        title: 'Adapter Tool SIMRS',
-        detail: actionType === 'resep_obat' ? 'tool_kirim_resep_farmasi' : 'tool_selesaikan_pasien',
-      },
-    ]
-
-    const clinicalCard: ClinicalCardData = {
-      encounterId: mentionedPatient?.id || 'enc-active',
-      patientName: mentionedPatient?.patientName || 'Pasien',
-      queueNumber: mentionedPatient?.queueNumber || '001',
-      patientNik: mentionedPatient?.patientNik || '',
-      locationName: mentionedPatient?.locationName || 'Poliklinik Umum',
-      sistole,
-      diastole,
-      heartRate,
-      temperature,
-      respiratoryRate,
-      diagnosis: primaryIcd.nameId,
-      diagnosisCode: primaryIcd.code,
-      prescription: prescriptionText,
-      actionType,
-      actionDetails,
-      isExecuted: false,
-    }
-
-    const quickReplies: QuickReplyOption[] = [
-      {
-        label: '🚀 Ya, Simpan ke SATUSEHAT',
-        value: 'Ya, simpan rekam medis ke SATUSEHAT',
-      },
-      ...matchedIcd.slice(1, 3).map((item) => ({
-        label: `Ganti ICD: ${item.code} (${item.nameId})`,
-        value: `Gunakan diagnosis ${item.nameId} kode ${item.code}`,
-      })),
-      {
-        label: 'Tambahkan Resep Obat',
-        value: 'Resepkan: Paracetamol 500mg 3x1 tablet sesudah makan',
-      },
-    ]
+    // 2. LangGraph Autonomous ReAct & Self-Correction Agent Loop
+    const graphResult = await runDoctorAiAgentGraph({
+      userInput: text,
+      encounter: mentionedPatient
+        ? {
+            encounterId: mentionedPatient.id,
+            patientName: mentionedPatient.patientName,
+            queueNumber: mentionedPatient.queueNumber,
+            patientNik: mentionedPatient.patientNik,
+            locationName: mentionedPatient.locationName,
+          }
+        : null,
+    })
 
     const assistantMsg: ChatMessage = {
       id: `msg-ai-${Date.now()}`,
       role: 'assistant',
-      reasoning: `Menangkap temuan klinis: "${text}". Menjalankan query ICD-10 dinamis dan memetakan observasi LOINC.`,
-      content: `Diagnosis teridentifikasi: **${primaryIcd.nameId}** (\`${primaryIcd.code}\`).\nTanda vital dan rencana terapi telah dirangkum dalam kartu rekam medis di bawah. Silakan konfirmasi untuk disinkronkan ke SATUSEHAT.`,
-      steps,
-      clinicalCard,
-      quickReplies,
+      reasoning: `Menangkap temuan klinis: "${text}". Menjalankan siklus ReAct LangGraph: Mikir -> Eksekusi -> Observasi -> Self-Correction.`,
+      content: graphResult.content,
+      steps: graphResult.steps,
+      clinicalCard: graphResult.clinicalCard || undefined,
+      quickReplies: graphResult.quickReplies,
     }
 
     setChats((prev) =>

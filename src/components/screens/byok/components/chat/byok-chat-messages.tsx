@@ -1,10 +1,13 @@
-import * as React from 'react'
 import {
+  AlertCircle,
   BookOpen,
   Check,
   ChevronRight,
+  Eye,
   MessageSquare,
+  RotateCcw,
   Sparkles,
+  Terminal,
   User,
 } from 'lucide-react'
 
@@ -117,7 +120,9 @@ export function ByokChatMessages({
                             onClick={() => {
                               if (
                                 step.type === 'decision' ||
-                                step.type === 'method'
+                                step.type === 'method' ||
+                                step.type === 'observation' ||
+                                step.type === 'reflection'
                               ) {
                                 onOpenDocTab({
                                   id: 'notebook',
@@ -143,11 +148,16 @@ export function ByokChatMessages({
                             title="Klik untuk menampilkan preview di tab tengah"
                           >
                             <div className="flex items-center gap-2 truncate pr-2">
-                              {step.type === 'decision' ||
-                              step.type === 'method' ? (
-                                <BookOpen className="size-3.5 text-amber-500 shrink-0 group-hover:scale-110 transition-transform" />
+                              {step.type === 'decision' ? (
+                                <Sparkles className="size-3.5 text-amber-500 shrink-0 group-hover:scale-110 transition-transform" />
+                              ) : step.type === 'observation' ? (
+                                <Eye className="size-3.5 text-cyan-500 shrink-0 group-hover:scale-110 transition-transform" />
+                              ) : step.type === 'reflection' ? (
+                                <RotateCcw className="size-3.5 text-purple-500 shrink-0 group-hover:scale-110 transition-transform" />
+                              ) : step.type === 'method' ? (
+                                <BookOpen className="size-3.5 text-blue-500 shrink-0 group-hover:scale-110 transition-transform" />
                               ) : (
-                                <ChevronRight className="size-3 text-muted-foreground shrink-0 group-hover:text-primary" />
+                                <Terminal className="size-3.5 text-primary shrink-0 group-hover:scale-110 transition-transform" />
                               )}
                               <span className="text-foreground font-semibold shrink-0">
                                 {step.title}
@@ -157,7 +167,13 @@ export function ByokChatMessages({
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
-                              <Check className="size-3.5 text-primary" />
+                              {step.status === 'failed' ? (
+                                <AlertCircle className="size-3.5 text-destructive" />
+                              ) : step.status === 'retry' ? (
+                                <RotateCcw className="size-3.5 text-amber-500" />
+                              ) : (
+                                <Check className="size-3.5 text-primary" />
+                              )}
                               {step.viewLink && (
                                 <span className="text-[11px] text-muted-foreground group-hover:text-primary underline decoration-muted-foreground/40 group-hover:decoration-primary">
                                   {step.viewLink}

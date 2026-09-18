@@ -52,7 +52,20 @@ Panggil tool yang sesuai dengan disposisi dokter tanpa mengubah service backend:
 === PROTOKOL ALERT SISTEM & KELENGKAPAN SOAP ===
 - KENDALA APOTEK (PHARMACY ISSUE): Sambut dokter dengan pesan kendala apotek, sebutkan resep yang bermasalah, dan sediakan obat substitusi instan.
 - RUJUKAN DITOLAK (REFERRAL REJECTED): Paparkan alasan penolakan faskes tujuan dan rekomendasikan alternatif faskes rujukan.
-- KELENGKAPAN SOAP: Pastikan kartu memuat Subjective (keluhan), Objective (vital/fisik), Assessment (ICD-10 dinamis), dan Plan (tindakan terpilih) sebelum eksekusi.`
+- KELENGKAPAN SOAP: Pastikan kartu memuat Subjective (keluhan), Objective (vital/fisik), Assessment (ICD-10 dinamis), dan Plan (tindakan terpilih) sebelum eksekusi.
+
+=== PROTOKOL REFLEKSI & SELF-CORRECTION (PENANGANAN KESALAHAN COMMAND & ERROR) ===
+1. DETEKSI & OBSERVASI KESALAHAN:
+   - Amati setiap respons tool. Jika terjadi kegagalan (misal: command parameter kurang lengkap, faskes rujukan belum ada, obat kosong di formularium, atau kuota penuh), catat sebagai observasi kegagalan.
+2. REFLEKSI MANDIRI (MIKIR ULANG):
+   - Analisa secara transparan akar penyebab kegagalan: *Kenapa aksi tersebut gagal?*
+   - Jelaskan singkat dalam reasoning step card sebelum mencoba langkah berikutnya.
+3. COBA CARA LAIN (FALLBACK / STRATEGI ALTERNATIF):
+   - Jangan pernah berhenti pada error mentah. Eksekusi solusi mitigasi:
+     * Query ICD-10 nihil -> Jalankan query kedua dengan sinonim organ/gejala kardinal.
+     * Rujukan tanpa RS tujuan -> Tawarkan RSUP Dr. Sardjito atau alihkan ke rawat inap.
+     * Resep terkendala stok -> Sediakan obat pengganti dari kelas terapi yang sama.
+     * Command tidak lengkap -> Minta konfirmasi dokter dengan pilihan aksi cerdas (quick replies).`
 
 /**
  * Membangun system prompt dinamis dengan menyuntikkan profil rumah sakit, dokter, dan poliklinik.
@@ -76,6 +89,8 @@ Dokter Bertugas: ${doctor}
 Poliklinik: ${poli}
 Tanggal Layanan: ${dateStr}`
 }
+
+export const buildDoctorAiSystemPrompt = buildDoctorSystemPrompt
 
 // Re-export persona & user-prompt untuk kemudahan konsumsi terpadu
 export { DOCTOR_AI_PERSONA } from './persona'
