@@ -1,0 +1,45 @@
+<div style={{width: '100%', height: '100%', position: 'relative', background: '#EFFFEA', overflow: 'hidden'}}>
+    <div style={{width: 1280, height: 832, left: 0, top: 0, position: 'absolute', overflow: 'hidden', flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', display: 'inline-flex'}}>
+        <div style={{alignSelf: 'stretch', paddingLeft: 14, paddingRight: 14, paddingTop: 12, paddingBottom: 12, background: '#535353', justifyContent: 'flex-start', alignItems: 'center', gap: 16, display: 'inline-flex'}}>
+            <div style={{width: 40, height: 40, background: '#D9D9D9', borderRadius: 9999}} />
+            <div style={{color: 'white', fontSize: 20, fontFamily: 'Inter', fontWeight: '700', wordWrap: 'break-word'}}>SIM RS JUNARABA</div>
+        </div>
+        <div style={{alignSelf: 'stretch', flex: '1 1 0', padding: 16, overflow: 'hidden', flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'center', gap: 10, display: 'flex'}}>
+            <div style={{alignSelf: 'stretch', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'inline-flex'}}>
+                <div style={{width: 28, height: 28, background: '#D9D9D9', borderRadius: 9999}} />
+                <div style={{flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 2, display: 'inline-flex'}}>
+                    <div style={{padding: 8, background: '#535353', borderTopRightRadius: 8, borderBottomRightRadius: 8, borderBottomLeftRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                        <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>Pesan pertama</div>
+                    </div>
+                    <div style={{padding: 8, background: '#535353', borderRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                        <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>Pesan kedua dan seterusnya</div>
+                    </div>
+                    <div style={{padding: 8, background: '#535353', borderRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                        <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>maksimal panjang chat di desktop segini segini segini segini segini segini segini segini segini<br/>selebihnya di masukkan baris bawah</div>
+                    </div>
+                </div>
+            </div>
+            <div style={{alignSelf: 'stretch', justifyContent: 'flex-end', alignItems: 'flex-start', gap: 10, display: 'inline-flex'}}>
+                <div style={{flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-end', gap: 2, display: 'inline-flex'}}>
+                    <div style={{padding: 8, background: '#6CA94C', borderTopLeftRadius: 8, borderBottomRightRadius: 8, borderBottomLeftRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                        <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>Pesan pertama</div>
+                    </div>
+                    <div style={{padding: 8, background: '#6CA94C', borderRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                        <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>Pesan kedua dan seterusnya</div>
+                    </div>
+                    <div style={{padding: 8, background: '#6CA94C', borderRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                        <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>maksimal panjang chat di desktop segini segini segini segini segini segini segini segini segini<br/>selebihnya di masukkan baris bawah</div>
+                    </div>
+                </div>
+                <div style={{width: 28, height: 28, background: '#D9D9D9', borderRadius: 9999}} />
+            </div>
+        </div>
+        <div style={{alignSelf: 'stretch', paddingLeft: 16, paddingRight: 16, paddingTop: 8, paddingBottom: 8, flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 10, display: 'flex'}}>
+            <div style={{alignSelf: 'stretch', padding: 16, background: '#535353', borderRadius: 999, justifyContent: 'space-between', alignItems: 'center', display: 'inline-flex'}}>
+                <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>Ketik pesan</div>
+                <div style={{width: 24, height: 24, background: '#D9D9D9'}} />
+                <div style={{width: 19, height: 16, background: 'white'}} />
+            </div>
+        </div>
+    </div>
+</div>

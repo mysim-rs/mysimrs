@@ -1,0 +1,489 @@
+import { useEffect, useRef, useState } from 'react'
+import axios from 'axios'
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bot,
+  Building2,
+  CheckCircle2,
+  Download,
+  Hospital,
+  LogIn,
+  Mic,
+  Paperclip,
+  PhoneCall,
+  Printer,
+  QrCode,
+  RotateCcw,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  User,
+} from 'lucide-react'
+import { toast } from 'sonner'
+
+import { Badge } from '#/components/ui/badge'
+import { Button } from '#/components/ui/button'
+import { resolveTenantFromHost, TENANTS, type TenantInfo } from '#/lib/tenant'
+import { type ChatMessageDto } from '#/types/ai-chat'
+
+const CONVERSATION_KEY = 'mysimrs_ai_conversation_id'
+
+export function AiChatScreen() {
+  const [tenant, setTenant] = useState<TenantInfo>(TENANTS.A)
+  const [conversationId, setConversationId] = useState<string | undefined>(undefined)
+  const [messages, setMessages] = useState<ChatMessageDto[]>([])
+  const [inputValue, setInputValue] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [initializing, setInitializing] = useState(true)
+
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  // 1. Initialize tenant & conversation from localStorage / host
+  useEffect(() => {
+    const resolvedTenant = resolveTenantFromHost()
+    setTenant(resolvedTenant)
+
+    const savedConvId =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem(CONVERSATION_KEY) || undefined
+        : undefined
+
+    axios
+      .get<{
+        data: {
+          conversationId: string
+          tenant: TenantInfo
+          messages: ChatMessageDto[]
+        }
+      }>('/api/ai/chat', {
+        params: {
+          conversationId: savedConvId,
+          org: resolvedTenant.organization,
+        },
+      })
+      .then((res) => {
+        setConversationId(res.data.data.conversationId)
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(CONVERSATION_KEY, res.data.data.conversationId)
+        }
+        setMessages(res.data.data.messages)
+        if (res.data.data.tenant) {
+          setTenant(res.data.data.tenant)
+        }
+      })
+      .catch(() => {
+        toast.error('Gagal menghubungkan ke layanan Asisten AI SIMRS')
+      })
+      .finally(() => {
+        setInitializing(false)
+        setTimeout(scrollToBottom, 100)
+      })
+  }, [])
+
+  useEffect(() => {
+    scrollToBottom()
+  }, [messages])
+
+  // 2. Send message handler
+  const handleSendMessage = async (textToSend?: string) => {
+    const message = (textToSend || inputValue).trim()
+    if (!message || loading) return
+
+    setInputValue('')
+    setLoading(true)
+
+    // Optimistic user message append
+    const tempUserMsg: ChatMessageDto = {
+      id: `temp-${Date.now()}`,
+      role: 'user',
+      content: message,
+      createdAt: new Date().toISOString(),
+    }
+    setMessages((prev) => [...prev, tempUserMsg])
+
+    try {
+      const res = await axios.post<{
+        data: {
+          conversationId: string
+          messages: ChatMessageDto[]
+          tenant: TenantInfo
+        }
+      }>('/api/ai/chat', {
+        conversationId,
+        message,
+        org: tenant.organization,
+      })
+
+      setConversationId(res.data.data.conversationId)
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(CONVERSATION_KEY, res.data.data.conversationId)
+      }
+      setMessages(res.data.data.messages)
+      if (res.data.data.tenant) {
+        setTenant(res.data.data.tenant)
+      }
+    } catch {
+      toast.error('Gagal mengirim pesan ke Asisten AI')
+    } finally {
+      setLoading(false)
+      setTimeout(scrollToBottom, 50)
+    }
+  }
+
+  // 3. Reset conversation
+  const handleResetChat = () => {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(CONVERSATION_KEY)
+    }
+    setConversationId(undefined)
+    setInitializing(true)
+    axios
+      .get<{
+        data: {
+          conversationId: string
+          tenant: TenantInfo
+          messages: ChatMessageDto[]
+        }
+      }>('/api/ai/chat', {
+        params: { org: tenant.organization },
+      })
+      .then((res) => {
+        setConversationId(res.data.data.conversationId)
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(CONVERSATION_KEY, res.data.data.conversationId)
+        }
+        setMessages(res.data.data.messages)
+      })
+      .finally(() => setInitializing(false))
+  }
+
+  // Switch organization tenant (RS A / RS B)
+  const handleSwitchTenant = (org: 'A' | 'B') => {
+    const nextTenant = TENANTS[org]
+    setTenant(nextTenant)
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(CONVERSATION_KEY)
+    }
+    setConversationId(undefined)
+    setInitializing(true)
+    axios
+      .get<{
+        data: {
+          conversationId: string
+          tenant: TenantInfo
+          messages: ChatMessageDto[]
+        }
+      }>('/api/ai/chat', {
+        params: { org },
+      })
+      .then((res) => {
+        setConversationId(res.data.data.conversationId)
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(CONVERSATION_KEY, res.data.data.conversationId)
+        }
+        setMessages(res.data.data.messages)
+        setTenant(nextTenant)
+      })
+      .finally(() => setInitializing(false))
+  }
+
+  return (
+    <div
+      className="flex h-screen w-full flex-col font-sans overflow-hidden"
+      style={{ background: '#EFFFEA' }}
+    >
+      {/* Top Header matching desktop.txt / phone.txt: background #535353 */}
+      <header
+        className="shrink-0 flex items-center justify-between px-3.5 py-3 shadow-sm select-none z-10"
+        style={{ background: '#535353' }}
+      >
+        <div className="flex items-center gap-3.5">
+          {/* Avatar circle matching #D9D9D9 */}
+          <div
+            className="flex size-10 items-center justify-center rounded-full shrink-0 shadow-inner"
+            style={{ background: '#D9D9D9' }}
+          >
+            <Hospital className="size-5 text-slate-700" />
+          </div>
+
+          <div>
+            <div className="text-lg sm:text-xl font-bold tracking-tight text-white leading-tight">
+              {tenant.name}
+            </div>
+            <div className="text-[11px] text-emerald-300 flex items-center gap-1.5 font-medium">
+              <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              AI Triase & Pendaftaran Online • SATUSEHAT
+            </div>
+          </div>
+        </div>
+
+        {/* Top Right Actions: Tenant Switcher + Login Staf */}
+        <div className="flex items-center gap-2">
+          {/* Quick Subdomain / Org Selector */}
+          <div className="hidden sm:flex items-center rounded-full bg-slate-700/60 p-0.5 border border-slate-600 text-xs">
+            <button
+              type="button"
+              onClick={() => handleSwitchTenant('A')}
+              className={`rounded-full px-2.5 py-1 font-bold transition ${
+                tenant.organization === 'A'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              RS A
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchTenant('B')}
+              className={`rounded-full px-2.5 py-1 font-bold transition ${
+                tenant.organization === 'B'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              RS B
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleResetChat}
+            title="Mulai Sesi Chat Baru"
+            className="rounded-full p-2 text-slate-300 hover:bg-slate-600 hover:text-white transition"
+          >
+            <RotateCcw className="size-4" />
+          </button>
+
+          <a
+            href="/login"
+            className="flex items-center gap-1.5 rounded-full bg-slate-600/80 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-700 transition border border-slate-500 shadow-xs"
+          >
+            <LogIn className="size-3.5" />
+            <span className="hidden sm:inline">Login Petugas</span>
+          </a>
+        </div>
+      </header>
+
+      {/* Main Chat Messages Body: Fluid & Adaptive across Desktop and Mobile */}
+      <main className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 space-y-4">
+        <div className="mx-auto max-w-4xl space-y-4">
+          {initializing ? (
+            <div className="flex min-h-64 flex-col items-center justify-center gap-2 text-slate-500">
+              <div
+                className="size-8 rounded-full animate-spin border-2 border-slate-400 border-t-transparent"
+              />
+              <p className="text-xs">Menghubungkan ke Asisten Medis {tenant.shortName}...</p>
+            </div>
+          ) : (
+            messages.map((msg) => {
+              const isAssistant = msg.role === 'assistant'
+
+              return (
+                <div
+                  key={msg.id}
+                  className={`flex w-full items-start gap-2.5 sm:gap-3 ${
+                    isAssistant ? 'justify-start' : 'justify-end'
+                  }`}
+                >
+                  {/* Left Avatar for Assistant */}
+                  {isAssistant && (
+                    <div
+                      className="flex size-7 sm:size-8 items-center justify-center rounded-full shrink-0 mt-1 shadow-xs"
+                      style={{ background: '#D9D9D9' }}
+                    >
+                      <Bot className="size-4 text-slate-700" />
+                    </div>
+                  )}
+
+                  {/* Message Content Container */}
+                  <div
+                    className={`flex flex-col gap-2 max-w-[88%] sm:max-w-[78%] md:max-w-[70%] ${
+                      isAssistant ? 'items-flex-start' : 'items-flex-end'
+                    }`}
+                  >
+                    {/* Main Chat Bubble matching desktop.txt (#535353 for AI, #6CA94C for User) */}
+                    <div
+                      className={`p-3 sm:p-3.5 text-sm text-white leading-relaxed break-words shadow-sm font-sans ${
+                        isAssistant
+                          ? 'rounded-2xl rounded-tl-xs'
+                          : 'rounded-2xl rounded-tr-xs'
+                      }`}
+                      style={{
+                        background: isAssistant ? '#535353' : '#6CA94C',
+                      }}
+                    >
+                      <div className="whitespace-pre-line">{msg.content}</div>
+                    </div>
+
+                    {/* Rich Widget: Quick Reply Chips */}
+                    {msg.widgetType === 'quick_chips' && msg.widgetData?.chips && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(msg.widgetData.chips as string[]).map((chip, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => handleSendMessage(chip)}
+                            disabled={loading}
+                            className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-xs border border-emerald-300 hover:border-emerald-600 hover:bg-emerald-50 transition active:scale-95 text-left"
+                          >
+                            {chip}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Rich Widget: Struk Antrian Digital (Queue Ticket) */}
+                    {msg.widgetType === 'queue_ticket' && msg.widgetData && (
+                      <div className="w-full rounded-2xl border-2 border-emerald-400 bg-white p-4 text-slate-900 shadow-md space-y-3">
+                        <div className="flex items-center justify-between border-b border-dashed border-slate-200 pb-2.5">
+                          <div>
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                              Struk Antrian Resmi
+                            </div>
+                            <div className="text-xs font-semibold text-slate-600">
+                              {String(msg.widgetData.hospitalName || tenant.name)}
+                            </div>
+                          </div>
+                          <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300 font-bold text-xs">
+                            <CheckCircle2 className="mr-1 size-3" /> Terdaftar
+                          </Badge>
+                        </div>
+
+                        {/* Big Queue Number */}
+                        <div className="text-center py-2 bg-emerald-50/60 rounded-xl border border-emerald-200">
+                          <span className="text-xs font-bold uppercase tracking-widest text-slate-500">
+                            Nomor Antrian
+                          </span>
+                          <div className="text-4xl font-extrabold font-mono text-emerald-900 tracking-tight">
+                            {String(msg.widgetData.queueNumber || '001')}
+                          </div>
+                          <div className="text-xs font-bold text-slate-700 mt-1">
+                            {String(msg.widgetData.locationName || 'Poliklinik')}
+                          </div>
+                        </div>
+
+                        {/* Details */}
+                        <div className="text-xs space-y-1 text-slate-600 pt-1">
+                          <div className="flex justify-between">
+                            <span>Nama Pasien:</span>
+                            <strong className="text-slate-900">
+                              {String(msg.widgetData.patientName)}
+                            </strong>
+                          </div>
+                          {msg.widgetData.patientNik && (
+                            <div className="flex justify-between">
+                              <span>NIK:</span>
+                              <span className="font-mono text-slate-800">
+                                {String(msg.widgetData.patientNik)}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex justify-between">
+                            <span>Jadwal:</span>
+                            <span className="text-slate-800">
+                              {String(msg.widgetData.date)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Print / Save Action */}
+                        <div className="pt-2 border-t border-slate-100 flex gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => window.print()}
+                            className="w-full rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 gap-1.5 text-xs"
+                          >
+                            <Printer className="size-3.5" /> Cetak / Simpan Struk
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Rich Widget: Emergency Alert */}
+                    {msg.widgetType === 'emergency_alert' && msg.widgetData && (
+                      <div className="w-full rounded-2xl border-2 border-rose-400 bg-rose-50 p-4 text-slate-900 shadow-md space-y-3">
+                        <div className="flex items-center gap-2 text-rose-800 font-bold text-sm">
+                          <AlertTriangle className="size-5 text-rose-600 shrink-0" />
+                          Instalasi Gawat Darurat (IGD 24 Jam)
+                        </div>
+                        <p className="text-xs text-rose-950 leading-relaxed">
+                          Harap segera bawa pasien ke IGD terdekat atau hubungi saluran darurat kami:
+                        </p>
+                        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                          <a
+                            href={`tel:${String(msg.widgetData.emergencyPhone || '119')}`}
+                            className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-rose-700 transition text-center"
+                          >
+                            <PhoneCall className="size-4" />
+                            Panggil Ambulans ({String(msg.widgetData.emergencyPhone)})
+                          </a>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right Avatar for User */}
+                  {!isAssistant && (
+                    <div
+                      className="flex size-7 sm:size-8 items-center justify-center rounded-full shrink-0 mt-1 shadow-xs"
+                      style={{ background: '#D9D9D9' }}
+                    >
+                      <User className="size-4 text-slate-700" />
+                    </div>
+                  )}
+                </div>
+              )
+            })
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+      </main>
+
+      {/* Bottom Input Area matching desktop.txt / phone.txt */}
+      <footer className="shrink-0 p-3 sm:p-4 pb-6 sm:pb-5">
+        <div className="mx-auto max-w-4xl">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              handleSendMessage()
+            }}
+            className="flex items-center justify-between gap-3 px-4 py-2 sm:py-3 shadow-lg transition-all"
+            style={{
+              background: '#535353',
+              borderRadius: 999,
+            }}
+          >
+            <input
+              type="text"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              placeholder="Ketik pesan atau keluhan Anda..."
+              disabled={loading}
+              className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-300 focus:outline-hidden font-sans px-1"
+            />
+
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                disabled={loading || !inputValue.trim()}
+                aria-label="Kirim Pesan"
+                className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-white text-slate-800 transition hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
+              >
+                <Send className="size-4 text-slate-800 translate-x-px" />
+              </button>
+            </div>
+          </form>
+
+          <div className="text-center mt-2 text-[10px] text-slate-500 select-none">
+            Asisten AI {tenant.shortName} • Informasi bersifat bantuan triase awal & pendaftaran resmi
+          </div>
+        </div>
+      </footer>
+    </div>
+  )
+}

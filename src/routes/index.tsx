@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
+import { AiChatScreen } from '#/components/screens/ai-chat/ai-chat-screen'
 import { AdministrasiScreen } from '#/components/screens/administratsi/administrasi-screen'
 import { DokterScreen } from '#/components/screens/doctor/dokter-screen'
 import { FarmasiScreen } from '#/components/screens/farmasi/farmasi-screen'
@@ -13,14 +14,17 @@ function HomeScreen() {
 
   if (isPending) {
     return (
-      <main className="flex min-h-screen items-center justify-center">
-        <p>Memuat sesi...</p>
+      <main className="flex min-h-screen items-center justify-center bg-[#EFFFEA]">
+        <div className="flex flex-col items-center gap-2">
+          <div className="size-8 rounded-full animate-spin border-2 border-slate-600 border-t-transparent" />
+          <p className="text-xs text-slate-600 font-medium">Memuat SIM RS...</p>
+        </div>
       </main>
     )
   }
 
   if (!session) {
-    return <LoginScreen />
+    return <AiChatScreen />
   }
 
   const role = (session.user as { role?: string }).role

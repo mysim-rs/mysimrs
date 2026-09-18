@@ -329,3 +329,47 @@ export const hospitalProfiles = pgTable(
   ],
 )
 
+export const chatConversations = pgTable(
+  'chat_conversations',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    satusehatOrganization: text('satusehat_organization').notNull().default('A'),
+    patientId: uuid('patient_id'),
+    patientNik: text('patient_nik'),
+    patientName: text('patient_name'),
+    state: jsonb('state').$type<Record<string, unknown>>(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('chat_conversations_org_idx').on(table.satusehatOrganization),
+    index('chat_conversations_created_at_idx').on(table.createdAt),
+  ],
+)
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => chatConversations.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(), // 'user' | 'assistant' | 'system'
+    content: text('content').notNull(),
+    widgetType: text('widget_type'),
+    widgetData: jsonb('widget_data').$type<Record<string, unknown>>(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('chat_messages_conv_idx').on(table.conversationId),
+    index('chat_messages_created_at_idx').on(table.createdAt),
+  ],
+)
+
+

@@ -175,6 +175,24 @@ export async function getPatient(
   return result[0]
 }
 
+export async function getPatientByNik(
+  organization: Organization,
+  nik: string,
+) {
+  const result = await db
+    .select()
+    .from(patients)
+    .where(
+      and(
+        eq(patients.nik, nik),
+        eq(patients.satusehatOrganization, organization),
+      ),
+    )
+    .limit(1)
+
+  return result[0] ?? null
+}
+
 function mergeIdentifiers(
   localIdentifiers: PatientPayload['identifier'],
   remoteIdentifiers?: PatientPayload['identifier'],

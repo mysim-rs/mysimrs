@@ -1,0 +1,56 @@
+<div style={{width: '100%', height: '100%', background: '#EFFFEA', overflow: 'hidden', borderRadius: 64, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'center', display: 'inline-flex'}}>
+    <div style={{alignSelf: 'stretch', height: 62, paddingTop: 2.33, paddingLeft: 9, paddingRight: 9, background: '#535353', justifyContent: 'center', alignItems: 'center', display: 'inline-flex'}}>
+        <div style={{flex: '1 1 0', height: 13, paddingRight: 6, justifyContent: 'center', alignItems: 'center', display: 'flex'}}>
+            <div style={{justifyContent: 'center', alignItems: 'center', gap: 10, display: 'flex'}}>
+                <div style={{textAlign: 'center', color: 'var(--Labels-Primary, black)', fontSize: 17, fontFamily: 'SF Pro', fontWeight: '590', lineHeight: 22, wordWrap: 'break-word'}}>9:41</div>
+            </div>
+        </div>
+        <div style={{flex: '1 1 0', height: 13, paddingRight: 1, justifyContent: 'center', alignItems: 'center', display: 'flex'}}>
+            <div style={{paddingRight: 8, justifyContent: 'flex-start', alignItems: 'center', gap: 7, display: 'flex'}}>
+                <div style={{width: 16.67, height: 12.33, background: 'var(--Labels-Primary, black)'}} />
+                <div style={{width: 27.33, height: 13, background: 'var(--Labels-Primary, black)'}} />
+            </div>
+        </div>
+    </div>
+    <div style={{alignSelf: 'stretch', paddingLeft: 14, paddingRight: 14, paddingTop: 12, paddingBottom: 12, background: '#535353', justifyContent: 'flex-start', alignItems: 'center', gap: 16, display: 'inline-flex'}}>
+        <div style={{width: 40, height: 40, background: '#D9D9D9', borderRadius: 9999}} />
+        <div style={{color: 'white', fontSize: 20, fontFamily: 'Inter', fontWeight: '700', wordWrap: 'break-word'}}>SIM RS JUNARABA</div>
+    </div>
+    <div style={{alignSelf: 'stretch', flex: '1 1 0', padding: 10, overflow: 'hidden', flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+        <div style={{alignSelf: 'stretch', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'inline-flex'}}>
+            <div style={{width: 28, height: 28, background: '#D9D9D9', borderRadius: 9999}} />
+            <div style={{width: 343, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 2, display: 'inline-flex'}}>
+                <div style={{padding: 8, background: '#535353', borderTopRightRadius: 8, borderBottomRightRadius: 8, borderBottomLeftRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                    <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>Pesan pertama</div>
+                </div>
+                <div style={{padding: 8, background: '#535353', borderRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                    <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>Pesan kedua dan seterusnya</div>
+                </div>
+                <div style={{alignSelf: 'stretch', padding: 8, background: '#535353', borderRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                    <div style={{alignSelf: 'stretch', color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>maksimal panjang chat di handphone segini segini segini segini segini segini segini segini segini selebihnya di masukkan baris bawah</div>
+                </div>
+            </div>
+        </div>
+        <div style={{alignSelf: 'stretch', justifyContent: 'flex-end', alignItems: 'flex-start', gap: 10, display: 'inline-flex'}}>
+            <div style={{width: 346, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-end', gap: 2, display: 'inline-flex'}}>
+                <div style={{padding: 8, background: '#6CA94C', borderTopLeftRadius: 8, borderBottomRightRadius: 8, borderBottomLeftRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                    <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>Pesan pertama</div>
+                </div>
+                <div style={{padding: 8, background: '#6CA94C', borderRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                    <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>Pesan kedua dan seterusnya</div>
+                </div>
+                <div style={{alignSelf: 'stretch', padding: 8, background: '#6CA94C', borderRadius: 8, flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start', gap: 10, display: 'flex'}}>
+                    <div style={{alignSelf: 'stretch', color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>maksimal panjang chat di handphone segini segini segini segini segini segini segini segini segini selebihnya di masukkan baris bawah</div>
+                </div>
+            </div>
+            <div style={{width: 28, height: 28, background: '#D9D9D9', borderRadius: 9999}} />
+        </div>
+    </div>
+    <div style={{alignSelf: 'stretch', paddingTop: 8, paddingBottom: 24, paddingLeft: 16, paddingRight: 16, flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 10, display: 'flex'}}>
+        <div style={{alignSelf: 'stretch', padding: 16, background: '#535353', borderRadius: 999, justifyContent: 'space-between', alignItems: 'center', display: 'inline-flex'}}>
+            <div style={{color: 'white', fontSize: 14, fontFamily: 'Inter', fontWeight: '400', wordWrap: 'break-word'}}>Ketik pesan</div>
+            <div style={{width: 24, height: 24, background: '#D9D9D9'}} />
+            <div style={{width: 19, height: 16, background: 'white'}} />
+        </div>
+    </div>
+</div>

@@ -52,4 +52,4 @@ test('registers patient to poli queue and creates SATUSEHAT Encounter', async ()
   // Verify encounter in list
   const list = await listEncounters('A', { locationIdentifier: 'POLI-UMUM' })
   expect(list.length).toBeGreaterThan(0)
-})
+}, 15000)

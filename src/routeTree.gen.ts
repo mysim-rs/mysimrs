@@ -16,11 +16,13 @@ import { Route as DoctorRouteImport } from './routes/doctor'
 import { Route as DokterRouteImport } from './routes/dokter'
 import { Route as FarmasiRouteImport } from './routes/farmasi'
 import { Route as ItRouteImport } from './routes/it'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PatientRouteImport } from './routes/patient'
 import { Route as PatientsRouteImport } from './routes/patients'
 import { Route as PerawatRouteImport } from './routes/perawat'
 import { Route as RujukanRouteImport } from './routes/rujukan'
+import { Route as ApiAiChatRouteImport } from './routes/api/ai/chat'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiEncountersIndexRouteImport } from './routes/api/encounters/index'
 import { Route as ApiEncountersEncounterIdRouteImport } from './routes/api/encounters/$encounterId'
@@ -77,6 +79,11 @@ const ItRoute = ItRouteImport.update({
   path: '/it',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
@@ -100,6 +107,11 @@ const PerawatRoute = PerawatRouteImport.update({
 const RujukanRoute = RujukanRouteImport.update({
   id: '/rujukan',
   path: '/rujukan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiChatRoute = ApiAiChatRouteImport.update({
+  id: '/api/ai/chat',
+  path: '/api/ai/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -219,11 +231,13 @@ export interface FileRoutesByFullPath {
   '/dokter': typeof DokterRoute
   '/farmasi': typeof FarmasiRoute
   '/it': typeof ItRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/patient': typeof PatientRoute
   '/patients': typeof PatientsRoute
   '/perawat': typeof PerawatRoute
   '/rujukan': typeof RujukanRoute
+  '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
@@ -253,11 +267,13 @@ export interface FileRoutesByTo {
   '/dokter': typeof DokterRoute
   '/farmasi': typeof FarmasiRoute
   '/it': typeof ItRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/patient': typeof PatientRoute
   '/patients': typeof PatientsRoute
   '/perawat': typeof PerawatRoute
   '/rujukan': typeof RujukanRoute
+  '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
@@ -288,11 +304,13 @@ export interface FileRoutesById {
   '/dokter': typeof DokterRoute
   '/farmasi': typeof FarmasiRoute
   '/it': typeof ItRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/patient': typeof PatientRoute
   '/patients': typeof PatientsRoute
   '/perawat': typeof PerawatRoute
   '/rujukan': typeof RujukanRoute
+  '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
@@ -324,11 +342,13 @@ export interface FileRouteTypes {
     | '/dokter'
     | '/farmasi'
     | '/it'
+    | '/login'
     | '/mcp'
     | '/patient'
     | '/patients'
     | '/perawat'
     | '/rujukan'
+    | '/api/ai/chat'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
@@ -358,11 +378,13 @@ export interface FileRouteTypes {
     | '/dokter'
     | '/farmasi'
     | '/it'
+    | '/login'
     | '/mcp'
     | '/patient'
     | '/patients'
     | '/perawat'
     | '/rujukan'
+    | '/api/ai/chat'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
@@ -392,11 +414,13 @@ export interface FileRouteTypes {
     | '/dokter'
     | '/farmasi'
     | '/it'
+    | '/login'
     | '/mcp'
     | '/patient'
     | '/patients'
     | '/perawat'
     | '/rujukan'
+    | '/api/ai/chat'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
@@ -427,11 +451,13 @@ export interface RootRouteChildren {
   DokterRoute: typeof DokterRoute
   FarmasiRoute: typeof FarmasiRoute
   ItRoute: typeof ItRoute
+  LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
   PatientRoute: typeof PatientRoute
   PatientsRoute: typeof PatientsRoute
   PerawatRoute: typeof PerawatRoute
   RujukanRoute: typeof RujukanRoute
+  ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiEncountersEncounterIdRoute: typeof ApiEncountersEncounterIdRoute
   ApiEncountersAssessmentRoute: typeof ApiEncountersAssessmentRoute
@@ -505,6 +531,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ItRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mcp': {
       id: '/mcp'
       path: '/mcp'
@@ -538,6 +571,13 @@ declare module '@tanstack/react-router' {
       path: '/rujukan'
       fullPath: '/rujukan'
       preLoaderRoute: typeof RujukanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/chat': {
+      id: '/api/ai/chat'
+      path: '/api/ai/chat'
+      fullPath: '/api/ai/chat'
+      preLoaderRoute: typeof ApiAiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -691,11 +731,13 @@ const rootRouteChildren: RootRouteChildren = {
   DokterRoute: DokterRoute,
   FarmasiRoute: FarmasiRoute,
   ItRoute: ItRoute,
+  LoginRoute: LoginRoute,
   McpRoute: McpRoute,
   PatientRoute: PatientRoute,
   PatientsRoute: PatientsRoute,
   PerawatRoute: PerawatRoute,
   RujukanRoute: RujukanRoute,
+  ApiAiChatRoute: ApiAiChatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiEncountersEncounterIdRoute: ApiEncountersEncounterIdRoute,
   ApiEncountersAssessmentRoute: ApiEncountersAssessmentRoute,
