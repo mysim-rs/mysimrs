@@ -1,0 +1,244 @@
+import * as React from 'react'
+import { toast } from 'sonner'
+
+import { getDoctorPoliIdentifier } from '#/config/poliklinik'
+import { authClient } from '#/lib/auth-client'
+import { subscribeToQueueUpdates } from '#/lib/realtime-events'
+import { fetchEncounters } from '#/services/encounter-api.service'
+import type { EncounterItem } from '#/services/encounter-api.service'
+import { DEFAULT_CENTER_TABS, DUMMY_ENCOUNTERS, INITIAL_NOTIFICATIONS } from '../data/dummy-data'
+import type { CenterDocTab, NotificationItem } from '../types'
+
+export function useByokTabs(
+  setMentionedPatient: (patient: EncounterItem | null) => void,
+  focusChatInput: () => void,
+  onStartExamSession?: (encounter: EncounterItem) => void,
+) {
+  const { data: session } = authClient.useSession()
+  const userEmail = session?.user?.email
+  const assignedPoli = getDoctorPoliIdentifier(userEmail) || 'POLI-UMUM'
+
+  const [activeTabId, setActiveTabId] = React.useState('notebook')
+  const [centerTabs, setCenterTabs] =
+    React.useState<CenterDocTab[]>(DEFAULT_CENTER_TABS)
+  const [encountersList, setEncountersList] =
+    React.useState<EncounterItem[]>(DUMMY_ENCOUNTERS)
+  const [notifications, setNotifications] = React.useState<NotificationItem[]>(
+    INITIAL_NOTIFICATIONS,
+  )
+  const unreadCount = notifications.filter((n) => !n.read).length
+  const centerTabsRef = React.useRef<HTMLDivElement>(null)
+
+  // 1. Fetch live encounters from SIMRS backend
+  const loadEncounters = React.useCallback(async (silent = false) => {
+    try {
+      const data = await fetchEncounters({
+        locationIdentifier: assignedPoli,
+      })
+      if (data && data.length > 0) {
+        setEncountersList(data)
+
+        // Generate dynamic notifications from real issues
+        const newNotifs: NotificationItem[] = []
+        data.forEach((enc) => {
+          if (enc.pharmacyStatus === 'issue') {
+            newNotifs.push({
+              id: `notif-pharmacy-${enc.id}`,
+              title: `Kendala Farmasi: ${enc.patientName}`,
+              description: `Pesan Apotek: ${enc.pharmacyIssueMessage || 'Stok obat kosong'}`,
+              category: 'FARMASI',
+              summary: `Farmasi membutuhkan penyesuaian resep obat untuk pasien ${enc.patientName} (${enc.queueNumber}).`,
+              time: 'Baru saja',
+              read: false,
+              type: 'alert',
+              metrics: [
+                { label: 'Pasien', value: enc.patientName },
+                { label: 'No. Antrian', value: enc.queueNumber },
+                { label: 'Status Resep', value: 'Perlu Revisi' },
+              ],
+            })
+          }
+          if (enc.actionType === 'rujukan_eksternal' && enc.referralStatus === 'rejected') {
+            newNotifs.push({
+              id: `notif-referral-${enc.id}`,
+              title: `Rujukan Ditolak: ${enc.patientName}`,
+              description: `Alasan penolakan: ${enc.referralRejectionReason || 'Kapasitas penuh'}`,
+              category: 'RUJUKAN',
+              summary: `Rujukan eksternal pasien ${enc.patientName} ke ${enc.referralTargetHospital} ditolak oleh RS tujuan.`,
+              time: 'Baru saja',
+              read: false,
+              type: 'alert',
+              metrics: [
+                { label: 'Pasien', value: enc.patientName },
+                { label: 'RS Tujuan', value: String(enc.referralTargetHospital) },
+                { label: 'Status', value: 'Ditolak' },
+              ],
+            })
+          }
+        })
+
+        if (newNotifs.length > 0) {
+          setNotifications((prev) => {
+            const existingIds = new Set(prev.map((n) => n.id))
+            const additions = newNotifs.filter((n) => !existingIds.has(n.id))
+            return [...additions, ...prev]
+          })
+        }
+      }
+    } catch {
+      if (!silent) {
+        // Silently use fallback DUMMY_ENCOUNTERS if network unavailable
+      }
+    }
+  }, [assignedPoli])
+
+  React.useEffect(() => {
+    loadEncounters()
+  }, [loadEncounters])
+
+  // 2. Subscribe to realtime updates and window focus polling
+  React.useEffect(() => {
+    const unsubscribe = subscribeToQueueUpdates((event) => {
+      loadEncounters(true)
+      if (event?.type === 'PHARMACY_ISSUE') {
+        toast.warning(`Farmasi melaporkan kendala resep untuk pasien ${event.patientName || ''}`)
+      }
+    })
+
+    const timer = setInterval(() => {
+      loadEncounters(true)
+    }, 3000)
+
+    return () => {
+      unsubscribe()
+      clearInterval(timer)
+    }
+  }, [loadEncounters])
+
+  // Auto scroll center tabs
+  React.useEffect(() => {
+    if (centerTabsRef.current) {
+      const activeEl = centerTabsRef.current.querySelector(
+        '[data-active="true"]',
+      )
+      activeEl?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+        inline: 'nearest',
+      })
+    }
+  }, [activeTabId, centerTabs.length])
+
+  const handleCenterTabsWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (centerTabsRef.current && e.deltaY !== 0 && !e.deltaX) {
+      centerTabsRef.current.scrollLeft += e.deltaY
+    }
+  }
+
+  const handleOpenDocTab = (tabDef: Omit<CenterDocTab, 'canClose'>) => {
+    setCenterTabs((prev) => {
+      if (prev.some((t) => t.id === tabDef.id)) return prev
+      return [...prev, { ...tabDef, canClose: true }]
+    })
+    setActiveTabId(tabDef.id)
+  }
+
+  const handleCloseTab = (tabId: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    const targetTab = centerTabs.find((t) => t.id === tabId)
+    if (targetTab?.unclosable) return
+
+    setCenterTabs((prev) => {
+      const filtered = prev.filter((t) => t.id !== tabId)
+      if (activeTabId === tabId) {
+        const remainingIdx = prev.findIndex((t) => t.id === tabId)
+        const nextActive =
+          filtered[Math.max(0, remainingIdx - 1)]?.id ||
+          filtered[0]?.id ||
+          'notebook'
+        setActiveTabId(nextActive)
+      }
+      return filtered
+    })
+  }
+
+  // 3. Doctor clicks "Periksa Pasien" -> Proactive AI Examination
+  const handlePeriksaPasien = (encounter: EncounterItem) => {
+    const detailTabId = `pasien-detail-${encounter.id}`
+    const historyTabId = `pasien-history-${encounter.id}`
+
+    const patientHistory = encountersList.filter(
+      (e) => e.patientId === encounter.patientId,
+    )
+    const historyToUse =
+      patientHistory.length > 0 ? patientHistory : [encounter]
+
+    const detailTab: CenterDocTab = {
+      id: detailTabId,
+      title: `Pasien: ${encounter.patientName}`,
+      iconType: 'patient',
+      fileName: `detail_alergi_${encounter.patientName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.simrs`,
+      badge: 'DETAIL',
+      contentId: detailTabId,
+      patientData: encounter,
+    }
+
+    const historyTab: CenterDocTab = {
+      id: historyTabId,
+      title: `Riwayat: ${encounter.patientName}`,
+      iconType: 'history',
+      fileName: `riwayat_periksa_${encounter.patientName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.simrs`,
+      badge: 'RIWAYAT',
+      contentId: historyTabId,
+      patientData: encounter,
+      historyData: historyToUse,
+    }
+
+    setCenterTabs((prev) => {
+      let updated = [...prev]
+      if (!updated.some((t) => t.id === detailTabId)) updated.push(detailTab)
+      if (!updated.some((t) => t.id === historyTabId)) updated.push(historyTab)
+      return updated
+    })
+
+    setActiveTabId(detailTabId)
+    setMentionedPatient(encounter)
+    onStartExamSession?.(encounter)
+    focusChatInput()
+
+    toast.success(
+      `Pemeriksaan ${encounter.patientName} dimulai! AI Assistant aktif memandu.`,
+    )
+  }
+
+  const handleOpenNotification = (notif: NotificationItem) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)),
+    )
+    handleOpenDocTab({
+      id: notif.id,
+      title: notif.title,
+      iconType: 'notification',
+      fileName: `${notif.id}_${notif.title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.notif`,
+      badge: 'NOTIFIKASI',
+      contentId: notif.id,
+    })
+  }
+
+  return {
+    activeTabId,
+    setActiveTabId,
+    centerTabs,
+    encountersList,
+    notifications,
+    setNotifications,
+    unreadCount,
+    centerTabsRef,
+    handleCenterTabsWheel,
+    handleOpenDocTab,
+    handleCloseTab,
+    handlePeriksaPasien,
+    handleOpenNotification,
+    reloadEncounters: () => loadEncounters(true),
+  }
+}

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as AdministrasiRouteImport } from './routes/administrasi'
+import { Route as ByokRouteImport } from './routes/byok'
 import { Route as DoctorRouteImport } from './routes/doctor'
 import { Route as DokterRouteImport } from './routes/dokter'
 import { Route as FarmasiRouteImport } from './routes/farmasi'
@@ -57,6 +58,11 @@ const SplatRoute = SplatRouteImport.update({
 const AdministrasiRoute = AdministrasiRouteImport.update({
   id: '/administrasi',
   path: '/administrasi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ByokRoute = ByokRouteImport.update({
+  id: '/byok',
+  path: '/byok',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DoctorRoute = DoctorRouteImport.update({
@@ -227,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/administrasi': typeof AdministrasiRoute
+  '/byok': typeof ByokRoute
   '/doctor': typeof DoctorRoute
   '/dokter': typeof DokterRoute
   '/farmasi': typeof FarmasiRoute
@@ -263,6 +270,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/administrasi': typeof AdministrasiRoute
+  '/byok': typeof ByokRoute
   '/doctor': typeof DoctorRoute
   '/dokter': typeof DokterRoute
   '/farmasi': typeof FarmasiRoute
@@ -300,6 +308,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/administrasi': typeof AdministrasiRoute
+  '/byok': typeof ByokRoute
   '/doctor': typeof DoctorRoute
   '/dokter': typeof DokterRoute
   '/farmasi': typeof FarmasiRoute
@@ -338,6 +347,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/administrasi'
+    | '/byok'
     | '/doctor'
     | '/dokter'
     | '/farmasi'
@@ -374,6 +384,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/administrasi'
+    | '/byok'
     | '/doctor'
     | '/dokter'
     | '/farmasi'
@@ -410,6 +421,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/administrasi'
+    | '/byok'
     | '/doctor'
     | '/dokter'
     | '/farmasi'
@@ -447,6 +459,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
   AdministrasiRoute: typeof AdministrasiRoute
+  ByokRoute: typeof ByokRoute
   DoctorRoute: typeof DoctorRoute
   DokterRoute: typeof DokterRoute
   FarmasiRoute: typeof FarmasiRoute
@@ -501,6 +514,13 @@ declare module '@tanstack/react-router' {
       path: '/administrasi'
       fullPath: '/administrasi'
       preLoaderRoute: typeof AdministrasiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/byok': {
+      id: '/byok'
+      path: '/byok'
+      fullPath: '/byok'
+      preLoaderRoute: typeof ByokRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/doctor': {
@@ -727,6 +747,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   AdministrasiRoute: AdministrasiRoute,
+  ByokRoute: ByokRoute,
   DoctorRoute: DoctorRoute,
   DokterRoute: DokterRoute,
   FarmasiRoute: FarmasiRoute,

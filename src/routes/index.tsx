@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { AiChatScreen } from '#/components/screens/ai-chat/ai-chat-screen'
 import { AdministrasiScreen } from '#/components/screens/administratsi/administrasi-screen'
-import { DokterScreen } from '#/components/screens/doctor/dokter-screen'
+import { ByokScreen } from '#/components/screens/byok/byok-screen'
 import { FarmasiScreen } from '#/components/screens/farmasi/farmasi-screen'
 import { ItScreen } from '#/components/screens/admin-it/it-screen'
 import { LoginScreen } from '#/components/screens/login-screen'
@@ -39,7 +39,7 @@ function HomeScreen() {
 
   switch (role) {
     case 'dokter':
-      return <DokterScreen />
+      return <ByokScreen />
     case 'perawat':
       return <PerawatScreen />
     case 'it':
