@@ -51,7 +51,7 @@ export function AiChatMessageItem({
               <Streamdown mode="static">{message.content}</Streamdown>
             </div>
           ) : (
-            <div className="whitespace-pre-line text-primary-foreground text-sm leading-relaxed font-normal">
+            <div className="whitespace-pre-line text-white text-sm leading-relaxed font-medium">
               {message.content}
             </div>
           )}

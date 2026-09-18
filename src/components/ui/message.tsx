@@ -108,7 +108,7 @@ const messageContentVariants = cva(
   {
     variants: {
       from: {
-        user: 'rounded-2xl rounded-tr-xs bg-primary text-primary-foreground font-normal shadow-xs',
+        user: 'rounded-2xl rounded-tr-xs bg-primary text-white font-medium shadow-xs',
         assistant:
           'rounded-2xl rounded-tl-xs bg-card text-card-foreground border border-border/80 shadow-xs max-w-full overflow-x-auto',
         system:
