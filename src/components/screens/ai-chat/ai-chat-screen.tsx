@@ -26,6 +26,7 @@ import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { resolveTenantFromHost, TENANTS, type TenantInfo } from '#/lib/tenant'
 import { type ChatMessageDto } from '#/types/ai-chat'
+import { Streamdown } from 'streamdown'
 
 const CONVERSATION_KEY = 'mysimrs_ai_conversation_id'
 
@@ -308,16 +309,22 @@ export function AiChatScreen() {
                   >
                     {/* Main Chat Bubble matching desktop.txt (#535353 for AI, #6CA94C for User) */}
                     <div
-                      className={`p-3 sm:p-3.5 text-sm text-white leading-relaxed break-words shadow-sm font-sans ${
+                      className={`p-3.5 sm:p-4 text-sm text-white leading-relaxed break-words shadow-sm font-sans ${
                         isAssistant
-                          ? 'rounded-2xl rounded-tl-xs'
+                          ? 'rounded-2xl rounded-tl-xs max-w-full overflow-x-auto'
                           : 'rounded-2xl rounded-tr-xs'
                       }`}
                       style={{
                         background: isAssistant ? '#535353' : '#6CA94C',
                       }}
                     >
-                      <div className="whitespace-pre-line">{msg.content}</div>
+                      {isAssistant ? (
+                        <div className="streamdown-content text-white text-sm leading-relaxed space-y-2 [&_p]:my-1.5 [&_strong]:text-emerald-300 [&_strong]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1 [&_table]:w-full [&_table]:text-xs [&_table]:border-collapse [&_th]:bg-slate-700/80 [&_th]:text-emerald-200 [&_th]:p-2.5 [&_th]:border [&_th]:border-slate-600 [&_td]:p-2.5 [&_td]:border [&_td]:border-slate-600 [&_td]:bg-slate-800/80 [&_td]:text-slate-100 [&_button]:text-slate-300 [&_button:hover]:text-white">
+                          <Streamdown mode="static">{msg.content}</Streamdown>
+                        </div>
+                      ) : (
+                        <div className="whitespace-pre-line">{msg.content}</div>
+                      )}
                     </div>
 
                     {/* Rich Widget: Quick Reply Chips */}
