@@ -1,15 +1,12 @@
 import {
-  AlertCircle,
-  BookOpen,
+  Brain,
   Check,
-  ChevronRight,
-  Eye,
+  ChevronDown,
   MessageSquare,
-  RotateCcw,
   Sparkles,
-  Terminal,
   User,
 } from 'lucide-react'
+import { Streamdown } from 'streamdown'
 
 import { Badge } from '#/components/ui/badge'
 import {
@@ -70,124 +67,65 @@ export function ByokChatMessages({
                   </p>
                 </div>
               ) : (
-                activeChat.messages.map((msg) => (
-                  <MessageScrollerItem
-                    key={msg.id}
-                    messageId={msg.id}
-                    scrollAnchor={msg.role === 'user'}
-                  >
-                    {msg.role === 'user' ? (
-                      <div className="rounded-2xl bg-primary/15 border border-primary/25 p-3.5 text-xs text-foreground space-y-2 shadow-xs">
-                        {msg.patientMention && (
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/20 border border-primary/30 text-primary text-xs font-semibold">
-                            <User className="size-3" />
-                            <span>@{msg.patientMention}</span>
-                          </div>
-                        )}
-                        {msg.skills && msg.skills.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {msg.skills.map((s, idx) => (
-                              <div
-                                key={idx}
-                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-primary/20 text-primary text-[11px] font-medium"
-                              >
-                                <Sparkles className="size-3" />
-                                <span>{s}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        <p className="whitespace-pre-line text-xs leading-relaxed font-medium">
-                          {msg.content}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {msg.reasoning && (
-                          <button
-                            type="button"
-                            className="flex items-center gap-1 text-muted-foreground hover:text-foreground text-xs transition cursor-pointer font-medium"
-                          >
-                            <ChevronRight className="size-3" />
-                            <span>{msg.reasoning}</span>
-                          </button>
-                        )}
+                activeChat.messages.map((msg) => {
+                  const thinkingText =
+                    msg.thinking ||
+                    (msg.steps && msg.steps.length > 0
+                      ? msg.steps
+                          .map((s) => `• ${s.title}\n  ↳ ${s.detail}`)
+                          .join('\n\n')
+                      : msg.reasoning || '')
 
-                        {/* Execution step cards */}
-                        {msg.steps?.map((step, idx) => (
-                          <div
-                            key={idx}
-                            onClick={() => {
-                              if (
-                                step.type === 'decision' ||
-                                step.type === 'method' ||
-                                step.type === 'observation' ||
-                                step.type === 'reflection'
-                              ) {
-                                onOpenDocTab({
-                                  id: 'notebook',
-                                  title: 'Lab Notebook',
-                                  iconType: 'notebook',
-                                  fileName: 'lab_notebook.ipynb',
-                                  badge: 'NOTEBOOK',
-                                  contentId: 'notebook',
-                                })
-                              } else if (step.type === 'write') {
-                                onOpenDocTab({
-                                  id: 'metodologi',
-                                  title: 'metodologi_subjek_...',
-                                  iconType: 'markdown',
-                                  fileName:
-                                    'metodologi_subjek_pengumpulan_analisis_bp.md',
-                                  badge: 'MARKDOWN',
-                                  contentId: 'metodologi',
-                                })
-                              }
-                            }}
-                            className="rounded-xl border border-border/80 bg-card hover:border-primary/50 hover:bg-muted/30 px-3.5 py-2.5 flex items-center justify-between text-xs cursor-pointer transition shadow-xs group"
-                            title="Klik untuk menampilkan preview di tab tengah"
-                          >
-                            <div className="flex items-center gap-2 truncate pr-2">
-                              {step.type === 'decision' ? (
-                                <Sparkles className="size-3.5 text-amber-500 shrink-0 group-hover:scale-110 transition-transform" />
-                              ) : step.type === 'observation' ? (
-                                <Eye className="size-3.5 text-cyan-500 shrink-0 group-hover:scale-110 transition-transform" />
-                              ) : step.type === 'reflection' ? (
-                                <RotateCcw className="size-3.5 text-purple-500 shrink-0 group-hover:scale-110 transition-transform" />
-                              ) : step.type === 'method' ? (
-                                <BookOpen className="size-3.5 text-blue-500 shrink-0 group-hover:scale-110 transition-transform" />
-                              ) : (
-                                <Terminal className="size-3.5 text-primary shrink-0 group-hover:scale-110 transition-transform" />
-                              )}
-                              <span className="text-foreground font-semibold shrink-0">
-                                {step.title}
-                              </span>
-                              <span className="text-muted-foreground truncate font-mono text-[11px]">
-                                {step.detail}
-                              </span>
+                  return (
+                    <MessageScrollerItem
+                      key={msg.id}
+                      messageId={msg.id}
+                      scrollAnchor={msg.role === 'user'}
+                    >
+                      {msg.role === 'user' ? (
+                        <div className="rounded-2xl bg-primary/15 border border-primary/25 p-3.5 text-xs text-foreground space-y-2 shadow-xs">
+                          {msg.patientMention && (
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/20 border border-primary/30 text-primary text-xs font-semibold">
+                              <User className="size-3" />
+                              <span>@{msg.patientMention}</span>
                             </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {step.status === 'failed' ? (
-                                <AlertCircle className="size-3.5 text-destructive" />
-                              ) : step.status === 'retry' ? (
-                                <RotateCcw className="size-3.5 text-amber-500" />
-                              ) : (
-                                <Check className="size-3.5 text-primary" />
-                              )}
-                              {step.viewLink && (
-                                <span className="text-[11px] text-muted-foreground group-hover:text-primary underline decoration-muted-foreground/40 group-hover:decoration-primary">
-                                  {step.viewLink}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-
-                        {/* Text synthesis */}
-                        <div className="text-muted-foreground text-xs space-y-2.5 pt-1 leading-relaxed">
-                          {msg.content && (
-                            <p className="text-foreground/90">{msg.content}</p>
                           )}
+                          <p className="whitespace-pre-line text-xs leading-relaxed font-medium">
+                            {msg.content}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {/* Collapsible Thinking Process Buffer */}
+                          {thinkingText && (
+                            <details className="group rounded-xl border border-border/70 bg-muted/30 overflow-hidden text-xs transition-all">
+                              <summary className="flex items-center justify-between px-3 py-2 cursor-pointer font-medium select-none text-muted-foreground hover:text-foreground bg-muted/40 hover:bg-muted/60 transition">
+                                <div className="flex items-center gap-1.5">
+                                  <Brain className="size-3.5 text-primary animate-pulse" />
+                                  <span className="font-semibold text-foreground/90">
+                                    Thinking Process
+                                  </span>
+                                  {msg.steps && msg.steps.length > 0 && (
+                                    <span className="text-[10px] text-muted-foreground font-mono">
+                                      ({msg.steps.length} steps)
+                                    </span>
+                                  )}
+                                </div>
+                                <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
+                              </summary>
+                              <div className="p-3 border-t border-border/50 bg-background/50 space-y-1.5 font-mono text-[11px] text-muted-foreground leading-relaxed whitespace-pre-line select-text">
+                                {thinkingText}
+                              </div>
+                            </details>
+                          )}
+
+                          {/* Text synthesis with Rich Markdown */}
+                          <div className="text-muted-foreground text-xs space-y-2.5 pt-0.5 leading-relaxed">
+                            {msg.content && (
+                              <div className="streamdown-content text-foreground/95 text-xs leading-relaxed space-y-2 [&_p]:my-1.5 [&_strong]:text-foreground [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_li]:my-0.5 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/40 [&_blockquote]:pl-2.5 [&_blockquote]:italic [&_blockquote]:text-muted-foreground [&_code]:font-mono [&_code]:bg-muted/70 [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_pre]:p-2.5 [&_pre]:bg-muted/50 [&_pre]:rounded-lg [&_pre]:overflow-x-auto">
+                                <Streamdown mode="static">{msg.content}</Streamdown>
+                              </div>
+                            )}
 
                           {msg.blockedFile && (
                             <div className="flex items-center gap-2">
@@ -351,8 +289,8 @@ export function ByokChatMessages({
                       </div>
                     )}
                   </MessageScrollerItem>
-                ))
-              )}
+                )
+              }))}
             </MessageScrollerContent>
           </MessageScrollerViewport>
           <MessageScrollerButton />

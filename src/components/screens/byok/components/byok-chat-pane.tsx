@@ -44,8 +44,6 @@ interface ByokChatPaneProps {
   inputValue: string
   setInputValue: (val: string) => void
   onSendMessage: () => void
-  skillTagActive: boolean
-  setSkillTagActive: (active: boolean) => void
   mentionedPatient: EncounterItem | null
   setMentionedPatient: (patient: EncounterItem | null) => void
   textareaRef: React.RefObject<HTMLTextAreaElement | null>
@@ -74,8 +72,6 @@ export function ByokChatPane({
   inputValue,
   setInputValue,
   onSendMessage,
-  skillTagActive,
-  setSkillTagActive,
   mentionedPatient,
   setMentionedPatient,
   textareaRef,
@@ -117,8 +113,6 @@ export function ByokChatPane({
         inputValue={inputValue}
         setInputValue={setInputValue}
         onSendMessage={onSendMessage}
-        skillTagActive={skillTagActive}
-        setSkillTagActive={setSkillTagActive}
         mentionedPatient={mentionedPatient}
         setMentionedPatient={setMentionedPatient}
         textareaRef={textareaRef}

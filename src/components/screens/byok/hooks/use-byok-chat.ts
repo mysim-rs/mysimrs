@@ -37,7 +37,6 @@ export function useByokChat(
 
   // Input state
   const [inputValue, setInputValue] = React.useState('')
-  const [skillTagActive, setSkillTagActive] = React.useState(true)
 
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
   const chatTabsRef = React.useRef<HTMLDivElement>(null)
@@ -501,6 +500,7 @@ export function useByokChat(
       id: `msg-ai-${Date.now()}`,
       role: 'assistant',
       reasoning: `Menangkap temuan klinis: "${text}". Menjalankan siklus ReAct LangGraph: Mikir -> Eksekusi -> Observasi -> Self-Correction.`,
+      thinking: graphResult.thinking,
       content: graphResult.content,
       steps: graphResult.steps,
       clinicalCard: graphResult.clinicalCard || undefined,
@@ -537,8 +537,6 @@ export function useByokChat(
     setIsHistoryOpen,
     inputValue,
     setInputValue,
-    skillTagActive,
-    setSkillTagActive,
     textareaRef,
     chatTabsRef,
     handleAddNewChat,

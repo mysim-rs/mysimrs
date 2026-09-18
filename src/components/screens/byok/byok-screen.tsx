@@ -47,8 +47,6 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
     setChatWidth,
     inputValue,
     setInputValue,
-    skillTagActive,
-    setSkillTagActive,
     mentionedPatient,
     setMentionedPatient,
     textareaRef,
@@ -217,8 +215,6 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
               onExecuteClinicalAction={handleExecuteClinicalAction}
               onExecutePharmacyRevision={handleExecutePharmacyRevision}
               onExecuteReferralRevision={handleExecuteReferralRevision}
-              skillTagActive={skillTagActive}
-              setSkillTagActive={setSkillTagActive}
               mentionedPatient={mentionedPatient}
               setMentionedPatient={setMentionedPatient}
               textareaRef={textareaRef}

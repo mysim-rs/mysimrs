@@ -39,6 +39,7 @@ export interface ChatMessage {
   skills?: string[]
   patientMention?: string
   reasoning?: string
+  thinking?: string
   quickReplies?: QuickReplyOption[]
   clinicalCard?: ClinicalCardData
   pharmacyReviseCard?: {

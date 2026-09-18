@@ -840,9 +840,14 @@ export async function runDoctorAiAgentGraph(params: {
 
   const lastMessage = resultState.messages[resultState.messages.length - 1]
 
+  const formattedThinking = resultState.steps
+    .map((s) => `• ${s.title}\n  ↳ ${s.detail}`)
+    .join('\n\n')
+
   return {
     content: (lastMessage?.content as string) || '',
     steps: resultState.steps,
+    thinking: formattedThinking,
     clinicalCard: resultState.clinicalCard,
     quickReplies: resultState.quickReplies,
     matchedIcd: resultState.matchedIcd,
