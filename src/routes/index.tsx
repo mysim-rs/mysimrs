@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { AiChatScreen } from '#/components/screens/ai-chat/ai-chat-screen'
@@ -11,8 +12,15 @@ import { authClient } from '#/lib/auth-client'
 
 function HomeScreen() {
   const { data: session, isPending } = authClient.useSession()
+  const [hasInitialized, setHasInitialized] = useState(false)
 
-  if (isPending) {
+  useEffect(() => {
+    if (!isPending) {
+      setHasInitialized(true)
+    }
+  }, [isPending])
+
+  if (isPending && !hasInitialized) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#EFFFEA]">
         <div className="flex flex-col items-center gap-2">

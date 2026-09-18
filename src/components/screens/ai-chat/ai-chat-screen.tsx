@@ -68,13 +68,20 @@ export function AiChatScreen() {
         },
       })
       .then((res) => {
+        const fetchedMessages = res.data.data.messages || []
         setConversationId(res.data.data.conversationId)
         if (typeof localStorage !== 'undefined') {
           localStorage.setItem(CONVERSATION_KEY, res.data.data.conversationId)
         }
-        setMessages(res.data.data.messages)
+        setMessages(fetchedMessages)
         if (res.data.data.tenant) {
           setTenant(res.data.data.tenant)
+        }
+
+        // If the last message was from the user, the AI is still processing
+        const last = fetchedMessages[fetchedMessages.length - 1]
+        if (last && last.role === 'user') {
+          setLoading(true)
         }
       })
       .catch(() => {
@@ -86,11 +93,62 @@ export function AiChatScreen() {
       })
   }, [])
 
+  // 2. Active AI processing polling & visibility listener (handles tab/app switching seamlessly)
+  useEffect(() => {
+    if (!loading || !conversationId) return
+
+    let isMounted = true
+    const checkLatestChat = async () => {
+      try {
+        const res = await axios.get<{
+          data: {
+            conversationId: string
+            tenant: TenantInfo
+            messages: ChatMessageDto[]
+          }
+        }>('/api/ai/chat', {
+          params: {
+            conversationId,
+            org: tenant.organization,
+          },
+        })
+
+        if (!isMounted) return
+        const latestMsgs = res.data.data.messages || []
+        const lastMsg = latestMsgs[latestMsgs.length - 1]
+        if (lastMsg && lastMsg.role === 'assistant') {
+          setMessages(latestMsgs)
+          setLoading(false)
+        }
+      } catch {
+        // Silently ignore polling network delays
+      }
+    }
+
+    const pollTimer = setInterval(checkLatestChat, 2000)
+
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        checkLatestChat()
+      }
+    }
+
+    window.addEventListener('focus', handleFocusOrVisible)
+    document.addEventListener('visibilitychange', handleFocusOrVisible)
+
+    return () => {
+      isMounted = false
+      clearInterval(pollTimer)
+      window.removeEventListener('focus', handleFocusOrVisible)
+      document.removeEventListener('visibilitychange', handleFocusOrVisible)
+    }
+  }, [loading, conversationId, tenant.organization])
+
   useEffect(() => {
     scrollToBottom()
   }, [messages, loading])
 
-  // 2. Send message handler
+  // 3. Send message handler
   const handleSendMessage = async (textToSend?: string) => {
     const message = (textToSend || inputValue).trim()
     if (!message || loading) return
