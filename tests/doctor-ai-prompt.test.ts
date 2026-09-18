@@ -140,4 +140,26 @@ describe('Doctor AI Agent - System & User Prompt Specifications', () => {
     expect(userPrompt).toContain('Kapasitas bed bedah penuh')
     expect(userPrompt).toContain('Alihkan rujukan ke RSUP Dr. Sardjito')
   })
+
+  it('supports direct imports from separated function files and barrel index', async () => {
+    // 1. Direct persona import
+    const { DOCTOR_AI_PERSONA: personaFromDirect } = await import('#/services/doctor-ai/persona')
+    expect(personaFromDirect).toBe(DOCTOR_AI_PERSONA)
+
+    // 2. Direct user-prompt import
+    const {
+      DOCTOR_USER_PROMPT_TEMPLATE: templateFromDirect,
+      buildDoctorUserPrompt: builderFromDirect,
+    } = await import('#/services/doctor-ai/user-prompt')
+    expect(templateFromDirect).toBe(DOCTOR_USER_PROMPT_TEMPLATE)
+    expect(typeof builderFromDirect).toBe('function')
+
+    // 3. Barrel export from index
+    const barrel = await import('#/services/doctor-ai/index')
+    expect(barrel.DOCTOR_AI_PERSONA).toBe(DOCTOR_AI_PERSONA)
+    expect(barrel.DOCTOR_AI_SYSTEM_PROMPT).toBe(DOCTOR_AI_SYSTEM_PROMPT)
+    expect(barrel.DOCTOR_USER_PROMPT_TEMPLATE).toBe(DOCTOR_USER_PROMPT_TEMPLATE)
+    expect(typeof barrel.buildDoctorSystemPrompt).toBe('function')
+    expect(typeof barrel.buildDoctorUserPrompt).toBe('function')
+  })
 })
