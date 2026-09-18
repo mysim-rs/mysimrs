@@ -8,4 +8,8 @@ export async function signOut() {
   if (error) {
     throw error
   }
+
+  if (typeof window !== 'undefined') {
+    window.location.href = '/'
+  }
 }

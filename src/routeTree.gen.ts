@@ -10,7 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SplatRouteImport } from './routes/$'
+import { Route as AdministrasiRouteImport } from './routes/administrasi'
+import { Route as DoctorRouteImport } from './routes/doctor'
+import { Route as DokterRouteImport } from './routes/dokter'
+import { Route as FarmasiRouteImport } from './routes/farmasi'
+import { Route as ItRouteImport } from './routes/it'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as PatientRouteImport } from './routes/patient'
+import { Route as PatientsRouteImport } from './routes/patients'
+import { Route as PerawatRouteImport } from './routes/perawat'
+import { Route as RujukanRouteImport } from './routes/rujukan'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiEncountersIndexRouteImport } from './routes/api/encounters/index'
 import { Route as ApiEncountersEncounterIdRouteImport } from './routes/api/encounters/$encounterId'
@@ -37,9 +47,59 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SplatRoute = SplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdministrasiRoute = AdministrasiRouteImport.update({
+  id: '/administrasi',
+  path: '/administrasi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DoctorRoute = DoctorRouteImport.update({
+  id: '/doctor',
+  path: '/doctor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DokterRoute = DokterRouteImport.update({
+  id: '/dokter',
+  path: '/dokter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FarmasiRoute = FarmasiRouteImport.update({
+  id: '/farmasi',
+  path: '/farmasi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ItRoute = ItRouteImport.update({
+  id: '/it',
+  path: '/it',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PatientRoute = PatientRouteImport.update({
+  id: '/patient',
+  path: '/patient',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PatientsRoute = PatientsRouteImport.update({
+  id: '/patients',
+  path: '/patients',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PerawatRoute = PerawatRouteImport.update({
+  id: '/perawat',
+  path: '/perawat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RujukanRoute = RujukanRouteImport.update({
+  id: '/rujukan',
+  path: '/rujukan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -153,7 +213,17 @@ const ApiPatientsPatientIdRoute = ApiPatientsPatientIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
+  '/administrasi': typeof AdministrasiRoute
+  '/doctor': typeof DoctorRoute
+  '/dokter': typeof DokterRoute
+  '/farmasi': typeof FarmasiRoute
+  '/it': typeof ItRoute
   '/mcp': typeof McpRoute
+  '/patient': typeof PatientRoute
+  '/patients': typeof PatientsRoute
+  '/perawat': typeof PerawatRoute
+  '/rujukan': typeof RujukanRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
@@ -177,7 +247,17 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
+  '/administrasi': typeof AdministrasiRoute
+  '/doctor': typeof DoctorRoute
+  '/dokter': typeof DokterRoute
+  '/farmasi': typeof FarmasiRoute
+  '/it': typeof ItRoute
   '/mcp': typeof McpRoute
+  '/patient': typeof PatientRoute
+  '/patients': typeof PatientsRoute
+  '/perawat': typeof PerawatRoute
+  '/rujukan': typeof RujukanRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
@@ -202,7 +282,17 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
+  '/administrasi': typeof AdministrasiRoute
+  '/doctor': typeof DoctorRoute
+  '/dokter': typeof DokterRoute
+  '/farmasi': typeof FarmasiRoute
+  '/it': typeof ItRoute
   '/mcp': typeof McpRoute
+  '/patient': typeof PatientRoute
+  '/patients': typeof PatientsRoute
+  '/perawat': typeof PerawatRoute
+  '/rujukan': typeof RujukanRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
@@ -228,7 +318,17 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$'
+    | '/administrasi'
+    | '/doctor'
+    | '/dokter'
+    | '/farmasi'
+    | '/it'
     | '/mcp'
+    | '/patient'
+    | '/patients'
+    | '/perawat'
+    | '/rujukan'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
@@ -252,7 +352,17 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$'
+    | '/administrasi'
+    | '/doctor'
+    | '/dokter'
+    | '/farmasi'
+    | '/it'
     | '/mcp'
+    | '/patient'
+    | '/patients'
+    | '/perawat'
+    | '/rujukan'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
@@ -276,7 +386,17 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/$'
+    | '/administrasi'
+    | '/doctor'
+    | '/dokter'
+    | '/farmasi'
+    | '/it'
     | '/mcp'
+    | '/patient'
+    | '/patients'
+    | '/perawat'
+    | '/rujukan'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
@@ -301,7 +421,17 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SplatRoute: typeof SplatRoute
+  AdministrasiRoute: typeof AdministrasiRoute
+  DoctorRoute: typeof DoctorRoute
+  DokterRoute: typeof DokterRoute
+  FarmasiRoute: typeof FarmasiRoute
+  ItRoute: typeof ItRoute
   McpRoute: typeof McpRoute
+  PatientRoute: typeof PatientRoute
+  PatientsRoute: typeof PatientsRoute
+  PerawatRoute: typeof PerawatRoute
+  RujukanRoute: typeof RujukanRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiEncountersEncounterIdRoute: typeof ApiEncountersEncounterIdRoute
   ApiEncountersAssessmentRoute: typeof ApiEncountersAssessmentRoute
@@ -333,11 +463,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$': {
+      id: '/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/administrasi': {
+      id: '/administrasi'
+      path: '/administrasi'
+      fullPath: '/administrasi'
+      preLoaderRoute: typeof AdministrasiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/doctor': {
+      id: '/doctor'
+      path: '/doctor'
+      fullPath: '/doctor'
+      preLoaderRoute: typeof DoctorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dokter': {
+      id: '/dokter'
+      path: '/dokter'
+      fullPath: '/dokter'
+      preLoaderRoute: typeof DokterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/farmasi': {
+      id: '/farmasi'
+      path: '/farmasi'
+      fullPath: '/farmasi'
+      preLoaderRoute: typeof FarmasiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/it': {
+      id: '/it'
+      path: '/it'
+      fullPath: '/it'
+      preLoaderRoute: typeof ItRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mcp': {
       id: '/mcp'
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/patient': {
+      id: '/patient'
+      path: '/patient'
+      fullPath: '/patient'
+      preLoaderRoute: typeof PatientRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/patients': {
+      id: '/patients'
+      path: '/patients'
+      fullPath: '/patients'
+      preLoaderRoute: typeof PatientsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/perawat': {
+      id: '/perawat'
+      path: '/perawat'
+      fullPath: '/perawat'
+      preLoaderRoute: typeof PerawatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rujukan': {
+      id: '/rujukan'
+      path: '/rujukan'
+      fullPath: '/rujukan'
+      preLoaderRoute: typeof RujukanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -485,7 +685,17 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SplatRoute: SplatRoute,
+  AdministrasiRoute: AdministrasiRoute,
+  DoctorRoute: DoctorRoute,
+  DokterRoute: DokterRoute,
+  FarmasiRoute: FarmasiRoute,
+  ItRoute: ItRoute,
   McpRoute: McpRoute,
+  PatientRoute: PatientRoute,
+  PatientsRoute: PatientsRoute,
+  PerawatRoute: PerawatRoute,
+  RujukanRoute: RujukanRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiEncountersEncounterIdRoute: ApiEncountersEncounterIdRoute,
   ApiEncountersAssessmentRoute: ApiEncountersAssessmentRoute,

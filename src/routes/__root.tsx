@@ -1,5 +1,6 @@
 import {
   HeadContent,
+  Navigate,
   Scripts,
   createRootRouteWithContext,
 } from '@tanstack/react-router'
@@ -8,6 +9,9 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import { ReduxProvider } from '#/components/redux-provider'
 import { Toaster } from '#/components/ui/sonner'
+
+import { ErrorScreen } from '#/components/screens/error-screen'
+import { NotFoundScreen } from '#/components/screens/not-found-screen'
 
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 
@@ -40,6 +44,8 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       },
     ],
   }),
+  notFoundComponent: NotFoundScreen,
+  errorComponent: ErrorScreen,
   shellComponent: RootDocument,
 })
 

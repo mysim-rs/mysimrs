@@ -38,3 +38,36 @@ export async function requireSessionOrganization(request: Request) {
 
   return { session, organization: organization.data }
 }
+
+export function handleApiError(
+  error: unknown,
+  fallbackMessage = 'Internal server error',
+) {
+  if (
+    error instanceof AuthenticationError ||
+    error instanceof OrganizationAssignmentError
+  ) {
+    return {
+      body: { error: error.message },
+      status: error.status,
+    }
+  }
+
+  if (
+    error instanceof Error &&
+    'status' in error &&
+    typeof (error as Record<string, unknown>).status === 'number'
+  ) {
+    return {
+      body: { error: error.message },
+      status: (error as Record<string, unknown>).status as number,
+    }
+  }
+
+  return {
+    body: {
+      error: error instanceof Error ? error.message : fallbackMessage,
+    },
+    status: 500,
+  }
+}
