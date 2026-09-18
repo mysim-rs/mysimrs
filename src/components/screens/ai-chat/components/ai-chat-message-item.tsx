@@ -1,6 +1,12 @@
 import { Bot, User } from 'lucide-react'
 import { Streamdown } from 'streamdown'
 
+import {
+  Message,
+  MessageAvatar,
+  MessageContainer,
+  MessageContent,
+} from '#/components/ui/message'
 import { type ChatMessageDto } from '#/types/ai-chat'
 import { QuickChipsWidget, QueueTicketWidget, EmergencyAlertWidget } from './ai-chat-widgets'
 
@@ -20,36 +26,23 @@ export function AiChatMessageItem({
   onPrintTicket,
 }: AiChatMessageItemProps) {
   const isAssistant = message.role === 'assistant'
+  const fromType = isAssistant ? 'assistant' : 'user'
 
   return (
-    <div
-      className={`flex w-full items-start gap-2.5 sm:gap-3 ${
-        isAssistant ? 'justify-start' : 'justify-end'
-      }`}
-    >
+    <Message from={fromType}>
       {/* Left Avatar for Assistant */}
       {isAssistant && (
-        <div
-          className="flex size-7 sm:size-8 items-center justify-center rounded-full shrink-0 mt-1 shadow-xs"
+        <MessageAvatar
           style={{ background: '#D9D9D9' }}
-        >
-          <Bot className="size-4 text-slate-700" />
-        </div>
+          fallback={<Bot className="size-4 text-slate-700" />}
+        />
       )}
 
       {/* Message Content Container */}
-      <div
-        className={`flex flex-col gap-2 max-w-[88%] sm:max-w-[78%] md:max-w-[70%] ${
-          isAssistant ? 'items-start' : 'items-end'
-        }`}
-      >
+      <MessageContainer from={fromType}>
         {/* Main Chat Bubble (#535353 for AI, #6CA94C for User) */}
-        <div
-          className={`p-3.5 sm:p-4 text-sm text-white leading-relaxed break-words shadow-sm font-sans ${
-            isAssistant
-              ? 'rounded-2xl rounded-tl-xs max-w-full overflow-x-auto'
-              : 'rounded-2xl rounded-tr-xs'
-          }`}
+        <MessageContent
+          from={fromType}
           style={{
             background: isAssistant ? '#535353' : '#6CA94C',
           }}
@@ -61,7 +54,7 @@ export function AiChatMessageItem({
           ) : (
             <div className="whitespace-pre-line">{message.content}</div>
           )}
-        </div>
+        </MessageContent>
 
         {/* Rich Widget: Quick Reply Chips */}
         {message.widgetType === 'quick_chips' && message.widgetData?.chips && (
@@ -85,17 +78,15 @@ export function AiChatMessageItem({
         {message.widgetType === 'emergency_alert' && message.widgetData && (
           <EmergencyAlertWidget widgetData={message.widgetData} />
         )}
-      </div>
+      </MessageContainer>
 
       {/* Right Avatar for User */}
       {!isAssistant && (
-        <div
-          className="flex size-7 sm:size-8 items-center justify-center rounded-full shrink-0 mt-1 shadow-xs"
+        <MessageAvatar
           style={{ background: '#D9D9D9' }}
-        >
-          <User className="size-4 text-slate-700" />
-        </div>
+          fallback={<User className="size-4 text-slate-700" />}
+        />
       )}
-    </div>
+    </Message>
   )
 }

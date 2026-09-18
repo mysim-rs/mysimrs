@@ -2,7 +2,7 @@ import { createAuthClient } from 'better-auth/react'
 
 export const authClient = createAuthClient()
 
-export async function signOut() {
+export async function signOut(redirectTo = '/login') {
   const { error } = await authClient.signOut()
 
   if (error) {
@@ -10,6 +10,6 @@ export async function signOut() {
   }
 
   if (typeof window !== 'undefined') {
-    window.location.href = '/'
+    window.location.href = redirectTo
   }
 }

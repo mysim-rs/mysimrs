@@ -8,6 +8,8 @@ import {
   TooltipTrigger,
 } from '#/components/ui/tooltip'
 
+import { signOut } from '#/lib/auth-client'
+
 interface ByokSidebarProps {
   activeSidebarView: 'dashboard' | 'notifications'
   setActiveSidebarView: React.Dispatch<
@@ -87,8 +89,15 @@ export function ByokSidebar({
           <TooltipTrigger asChild>
             <button
               type="button"
-              onClick={() => {
-                toast.info('Sesi telah diakhiri. Logout berhasil.')
+              onClick={async () => {
+                toast.info('Mengakhiri sesi...')
+                try {
+                  await signOut('/login')
+                } catch {
+                  if (typeof window !== 'undefined') {
+                    window.location.href = '/login'
+                  }
+                }
               }}
               className="p-2 rounded-lg hover:bg-destructive/15 hover:text-destructive text-muted-foreground transition cursor-pointer"
             >

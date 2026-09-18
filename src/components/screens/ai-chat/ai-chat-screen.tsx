@@ -1,5 +1,11 @@
 import { Bot, Sparkles } from 'lucide-react'
 
+import {
+  Message,
+  MessageAvatar,
+  MessageContainer,
+  MessageContent,
+} from '#/components/ui/message'
 import { useAiChat } from './hooks/use-ai-chat'
 import { AiChatHeader } from './components/ai-chat-header'
 import { AiChatMessageItem } from './components/ai-chat-message-item'
@@ -56,17 +62,16 @@ export function AiChatScreen() {
 
           {/* Assistant Thinking / Reasoning Indicator */}
           {loading && (
-            <div className="flex w-full items-start gap-2.5 sm:gap-3 justify-start animate-fade-in">
-              <div
-                className="flex size-7 sm:size-8 items-center justify-center rounded-full shrink-0 mt-1 shadow-xs"
+            <Message from="assistant" className="animate-fade-in">
+              <MessageAvatar
                 style={{ background: '#D9D9D9' }}
-              >
-                <Bot className="size-4 text-slate-700" />
-              </div>
+                fallback={<Bot className="size-4 text-slate-700" />}
+              />
 
-              <div className="flex flex-col gap-2 max-w-[88%] sm:max-w-[78%] md:max-w-[70%] items-start">
-                <div
-                  className="p-3 sm:p-3.5 text-sm text-white leading-relaxed break-words shadow-sm font-sans rounded-2xl rounded-tl-xs flex items-center gap-2.5"
+              <MessageContainer from="assistant">
+                <MessageContent
+                  from="assistant"
+                  className="flex items-center gap-2.5"
                   style={{ background: '#535353' }}
                 >
                   <Sparkles className="size-4 text-emerald-400 animate-pulse shrink-0" />
@@ -78,9 +83,9 @@ export function AiChatScreen() {
                       <span className="size-1.5 rounded-full bg-emerald-400 animate-bounce"></span>
                     </span>
                   </span>
-                </div>
-              </div>
-            </div>
+                </MessageContent>
+              </MessageContainer>
+            </Message>
           )}
 
           <div ref={messagesEndRef} />
