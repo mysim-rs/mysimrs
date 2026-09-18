@@ -87,7 +87,7 @@ export function AiChatScreen() {
 
   useEffect(() => {
     scrollToBottom()
-  }, [messages])
+  }, [messages, loading])
 
   // 2. Send message handler
   const handleSendMessage = async (textToSend?: string) => {
@@ -439,6 +439,35 @@ export function AiChatScreen() {
                 </div>
               )
             })
+          )}
+          {loading && (
+            <div className="flex w-full items-start gap-2.5 sm:gap-3 justify-start animate-fade-in">
+              {/* Left Avatar for Assistant */}
+              <div
+                className="flex size-7 sm:size-8 items-center justify-center rounded-full shrink-0 mt-1 shadow-xs"
+                style={{ background: '#D9D9D9' }}
+              >
+                <Bot className="size-4 text-slate-700" />
+              </div>
+
+              {/* Message Content Container */}
+              <div className="flex flex-col gap-2 max-w-[88%] sm:max-w-[78%] md:max-w-[70%] items-start">
+                <div
+                  className="p-3 sm:p-3.5 text-sm text-white leading-relaxed break-words shadow-sm font-sans rounded-2xl rounded-tl-xs flex items-center gap-2.5"
+                  style={{ background: '#535353' }}
+                >
+                  <Sparkles className="size-4 text-emerald-400 animate-pulse shrink-0" />
+                  <span className="text-slate-200 flex items-center gap-1.5 text-xs sm:text-sm">
+                    Sedang berpikir
+                    <span className="inline-flex items-center gap-1 ml-0.5">
+                      <span className="size-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.3s]"></span>
+                      <span className="size-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.15s]"></span>
+                      <span className="size-1.5 rounded-full bg-emerald-400 animate-bounce"></span>
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
           )}
           <div ref={messagesEndRef} />
         </div>

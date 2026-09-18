@@ -112,12 +112,15 @@ export async function processAiMessage(
     emittedWidget = widget
   })
 
-  const graphResult = await graphApp.invoke({
-    messages: langChainMessages,
-    organization,
-    conversationId,
-    activeWidget: null,
-  })
+  const graphResult = await graphApp.invoke(
+    {
+      messages: langChainMessages,
+      organization,
+      conversationId,
+      activeWidget: null,
+    },
+    { recursionLimit: 8 },
+  )
 
   // 5. Extract latest assistant response from graph
   const lastMsg = graphResult.messages[graphResult.messages.length - 1]

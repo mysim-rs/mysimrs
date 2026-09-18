@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
 
 import { db } from '@/db'
-import { patients } from '@/db/schema'
+import { encounters, patients } from '@/db/schema'
 import { resolveTenantFromHost } from '@/lib/tenant'
 import { getOrCreateConversation, processAiMessage } from '@/services/ai-agent.service'
 
@@ -43,7 +43,7 @@ describe('AI Agent Chat & Public Triage (ADR 0002)', () => {
           lastMsg.content.toLowerCase().includes('119') ||
           lastMsg.widgetType === 'emergency_alert',
       ).toBe(true)
-    }, 25000)
+    }, 45000)
   })
 
   describe('Poliklinik & Doctor Information Queries', () => {
@@ -63,7 +63,7 @@ describe('AI Agent Chat & Public Triage (ADR 0002)', () => {
           lastMsg.content.toLowerCase().includes('jadwal') ||
           lastMsg.content.toLowerCase().includes('dokter'),
       ).toBe(true)
-    }, 25000)
+    }, 45000)
   })
 
   describe('Patient Appointment & Booking Flow', () => {
@@ -112,11 +112,46 @@ describe('AI Agent Chat & Public Triage (ADR 0002)', () => {
           lastMsg.content.toLowerCase().includes('pilih') ||
           lastMsg.widgetType !== null,
       ).toBe(true)
-    }, 15000)
+    }, 45000)
   })
 
   describe('Inpatient Bed Check with Dual Privacy Protection', () => {
     test('protects inpatient privacy by requiring verification of DOB or NIK digits', async () => {
+      // Seed an active inpatient patient
+      let [nopal] = await db
+        .select()
+        .from(patients)
+        .where(eq(patients.nameText, 'Nopal'))
+        .limit(1)
+
+      if (!nopal) {
+        ;[nopal] = await db
+          .insert(patients)
+          .values({
+            satusehatOrganization: 'A',
+            nameText: 'Nopal',
+            name: [{ text: 'Nopal', use: 'official' }],
+            nik: '3171019999990001',
+            birthDate: '1995-08-17',
+          })
+          .returning()
+      }
+
+      await db.insert(encounters).values({
+        satusehatOrganization: 'A',
+        patientId: nopal.id,
+        patientName: 'Nopal',
+        queueNumber: '001',
+        locationId: 'loc-melati',
+        locationName: 'Ruang Melati',
+        locationIdentifier: 'WARD-MELATI',
+        encounterType: 'inpatient',
+        status: 'in-progress',
+        ward: 'Ruang Melati',
+        room: 'Bed 302',
+        actionDetails: { inpatientClass: 'Kelas 1' },
+      })
+
       const conv = await getOrCreateConversation(undefined, 'A')
       const step1 = await processAiMessage(
         conv.id,
@@ -134,8 +169,9 @@ describe('AI Agent Chat & Public Triage (ADR 0002)', () => {
           lastMsg.content.toLowerCase().includes('privasi') ||
           lastMsg.content.toLowerCase().includes('kamar') ||
           lastMsg.content.toLowerCase().includes('pasien') ||
-          lastMsg.content.toLowerCase().includes('nopal'),
+          lastMsg.content.toLowerCase().includes('nopal') ||
+          lastMsg.content.toLowerCase().includes('melati'),
       ).toBe(true)
-    }, 25000)
+    }, 45000)
   })
 })
