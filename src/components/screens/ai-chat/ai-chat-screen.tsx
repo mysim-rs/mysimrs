@@ -210,7 +210,7 @@ export function AiChatScreen() {
     }
   }
 
-  // 4. Print queue ticket dedicated isolated slip
+  // 4. Print queue ticket dedicated isolated slip (1024px HD format)
   const handlePrintQueueTicket = (data: Record<string, any>) => {
     const hospitalName = getValidTicketText(data.hospitalName, tenant.name)
     const queueNumber = getValidTicketText(data.queueNumber, '001')
@@ -219,8 +219,12 @@ export function AiChatScreen() {
     const patientNik = getValidTicketText(data.patientNik, '')
     const scheduleDate = getFormattedTicketDate(data)
     const satusehatId = getValidTicketText(data.satusehatId, '')
+    const printTime = new Date().toLocaleString('id-ID', {
+      dateStyle: 'full',
+      timeStyle: 'medium',
+    })
 
-    const printWindow = window.open('', '_blank', 'width=450,height=650')
+    const printWindow = window.open('', '_blank', 'width=1100,height=850')
     if (!printWindow) {
       toast.error('Gagal membuka jendela cetak. Pastikan browser mengizinkan popup.')
       return
@@ -231,180 +235,284 @@ export function AiChatScreen() {
       <html lang="id">
       <head>
         <meta charset="utf-8">
-        <title>Struk Antrian - ${queueNumber} - ${patientName}</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Struk Antrian Resmi - ${queueNumber} - ${patientName}</title>
         <style>
           @page {
-            size: 80mm auto;
-            margin: 4mm;
+            size: A4 portrait;
+            margin: 12mm 15mm;
           }
           * {
             box-sizing: border-box;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            color: #111;
-            background: #fff;
+            color: #0f172a;
+            background: #f8fafc;
             margin: 0;
-            padding: 12px;
-            font-size: 12px;
-            line-height: 1.4;
-          }
-          .ticket-card {
-            border: 2px solid #059669;
-            border-radius: 12px;
-            padding: 16px;
-            max-width: 320px;
-            margin: 0 auto;
-            text-align: center;
-          }
-          .hospital-name {
+            padding: 32px 16px;
             font-size: 14px;
-            font-weight: 800;
-            text-transform: uppercase;
-            color: #065f46;
-            margin-bottom: 2px;
+            line-height: 1.5;
+            display: flex;
+            justify-content: center;
           }
-          .ticket-badge {
-            display: inline-block;
-            background: #d1fae5;
+          .ticket-container {
+            width: 100%;
+            max-width: 1024px;
+            background: #ffffff;
+            border: 2px solid #059669;
+            border-radius: 20px;
+            padding: 40px 48px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            position: relative;
+          }
+          .ticket-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 24px;
+            margin-bottom: 28px;
+          }
+          .hospital-title {
+            font-size: 24px;
+            font-weight: 800;
             color: #065f46;
-            font-size: 10px;
+            letter-spacing: -0.5px;
+            margin: 0;
+            text-transform: uppercase;
+          }
+          .hospital-sub {
+            font-size: 13px;
+            color: #64748b;
+            font-weight: 500;
+            margin-top: 4px;
+          }
+          .badge-official {
+            background: #ecfdf5;
+            color: #047857;
+            border: 1px solid #a7f3d0;
+            font-size: 12px;
             font-weight: 700;
-            padding: 2px 8px;
+            padding: 6px 16px;
             border-radius: 9999px;
-            margin-bottom: 10px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
           }
-          .queue-box {
-            background: #ecfdf5;
-            border: 1px dashed #059669;
-            border-radius: 8px;
-            padding: 10px 6px;
-            margin: 8px 0;
+          .queue-hero-box {
+            background: linear-gradient(135deg, #064e3b 0%, #047857 100%);
+            color: #ffffff;
+            border-radius: 16px;
+            padding: 28px;
+            text-align: center;
+            margin-bottom: 32px;
+            box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.15);
           }
-          .queue-label {
-            font-size: 10px;
+          .queue-hero-label {
+            font-size: 14px;
             font-weight: 700;
-            color: #4b5563;
-            letter-spacing: 1px;
             text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #a7f3d0;
+            margin-bottom: 8px;
           }
-          .queue-number {
-            font-size: 42px;
+          .queue-hero-number {
+            font-size: 72px;
             font-weight: 900;
-            font-family: monospace, sans-serif;
-            color: #064e3b;
-            line-height: 1.1;
-            margin: 4px 0;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            line-height: 1;
+            letter-spacing: 2px;
+            margin: 6px 0 12px 0;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
           }
-          .poli-name {
-            font-size: 13px;
+          .queue-hero-destination {
+            font-size: 20px;
             font-weight: 700;
-            color: #1f2937;
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.15);
+            display: inline-block;
+            padding: 6px 20px;
+            border-radius: 8px;
           }
-          .details-table {
-            width: 100%;
-            margin: 12px 0 8px 0;
-            font-size: 11px;
-            border-top: 1px dashed #d1d5db;
-            border-bottom: 1px dashed #d1d5db;
-            padding: 8px 0;
-            text-align: left;
+          .info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px 32px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 24px 28px;
+            margin-bottom: 28px;
           }
-          .details-row {
+          .info-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+          }
+          .info-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+          }
+          .info-value {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+          }
+          .info-code {
+            font-family: ui-monospace, monospace;
+            font-size: 13px;
+            background: #e2e8f0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            display: inline-block;
+            width: fit-content;
+          }
+          .instructions-box {
+            border-left: 4px solid #059669;
+            background: #f0fdf4;
+            border-radius: 0 12px 12px 0;
+            padding: 18px 24px;
+            margin-bottom: 28px;
+          }
+          .instructions-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 8px;
+          }
+          .instructions-list {
+            margin: 0;
+            padding-left: 20px;
+            color: #374151;
+            font-size: 13px;
+          }
+          .instructions-list li {
+            margin-bottom: 6px;
+          }
+          .ticket-footer {
             display: flex;
             justify-content: space-between;
-            margin-bottom: 4px;
+            align-items: center;
+            border-top: 1px dashed #cbd5e1;
+            padding-top: 20px;
+            font-size: 12px;
+            color: #64748b;
           }
-          .details-label {
-            color: #6b7280;
+          .btn-actions {
+            margin-top: 24px;
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
           }
-          .details-value {
-            font-weight: 600;
-            color: #111827;
-            text-align: right;
-          }
-          .notes {
-            font-size: 9.5px;
-            color: #6b7280;
-            line-height: 1.35;
-            margin-top: 10px;
-          }
-          .print-btn {
-            display: block;
-            width: 100%;
-            padding: 8px;
-            background: #059669;
-            color: #fff;
-            font-weight: bold;
-            border: none;
-            border-radius: 6px;
+          .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 700;
+            border-radius: 10px;
             cursor: pointer;
-            margin-top: 12px;
+            border: none;
+            transition: all 0.2s;
+          }
+          .btn-primary {
+            background: #059669;
+            color: #ffffff;
+          }
+          .btn-primary:hover {
+            background: #047857;
           }
           @media print {
-            .print-btn {
-              display: none !important;
-            }
             body {
-              padding: 0;
+              background: #ffffff !important;
+              padding: 0 !important;
             }
-            .ticket-card {
-              border: 1.5px solid #000;
-              max-width: 100%;
+            .ticket-container {
+              border: 2px solid #000000 !important;
+              box-shadow: none !important;
+              padding: 24px 30px !important;
+              max-width: 100% !important;
+            }
+            .no-print {
+              display: none !important;
             }
           }
         </style>
       </head>
       <body>
-        <div class="ticket-card">
-          <div class="hospital-name">${hospitalName}</div>
-          <div class="ticket-badge">&bull; Struk Antrian Resmi SIMRS &bull;</div>
-          
-          <div class="queue-box">
-            <div class="queue-label">Nomor Antrian</div>
-            <div class="queue-number">${queueNumber}</div>
-            <div class="poli-name">${locationName}</div>
+        <div class="ticket-container">
+          <div class="ticket-header">
+            <div>
+              <h1 class="hospital-title">${hospitalName}</h1>
+              <div class="hospital-sub">Sistem Informasi Manajemen Rumah Sakit Terintegrasi SATUSEHAT</div>
+            </div>
+            <div class="badge-official">Bukti Registrasi Resmi</div>
           </div>
 
-          <div class="details-table">
-            <div class="details-row">
-              <span class="details-label">Nama Pasien:</span>
-              <span class="details-value">${patientName}</span>
+          <div class="queue-hero-box">
+            <div class="queue-hero-label">Nomor Antrian Pelayanan</div>
+            <div class="queue-hero-number">${queueNumber}</div>
+            <div class="queue-hero-destination">${locationName}</div>
+          </div>
+
+          <div class="info-grid">
+            <div class="info-item">
+              <span class="info-label">Nama Pasien</span>
+              <span class="info-value">${patientName}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Jadwal Pemeriksaan</span>
+              <span class="info-value" style="color:#047857;">${scheduleDate}</span>
             </div>
             ${patientNik ? `
-            <div class="details-row">
-              <span class="details-label">NIK:</span>
-              <span class="details-value">${patientNik}</span>
+            <div class="info-item">
+              <span class="info-label">Nomor Induk Kependudukan (NIK)</span>
+              <span class="info-value">${patientNik}</span>
             </div>` : ''}
-            <div class="details-row">
-              <span class="details-label">Tanggal:</span>
-              <span class="details-value">${scheduleDate}</span>
+            <div class="info-item">
+              <span class="info-label">Poliklinik / Unit Tujuan</span>
+              <span class="info-value">${locationName}</span>
             </div>
             ${satusehatId ? `
-            <div class="details-row">
-              <span class="details-label">ID SATUSEHAT:</span>
-              <span class="details-value" style="font-family:monospace;font-size:9px;">${satusehatId}</span>
+            <div class="info-item" style="grid-column: span 2;">
+              <span class="info-label">Identitas SATUSEHAT (IHS / ID Pasien)</span>
+              <span class="info-code">${satusehatId}</span>
             </div>` : ''}
           </div>
 
-          <div class="notes">
-            &bull; Harap hadir 30 menit sebelum jam pemeriksaan.<br>
-            &bull; Tunjukkan struk ini kepada petugas loket pendaftaran / poli.<br>
-            &bull; Dicetak: ${new Date().toLocaleString('id-ID')}
+          <div class="instructions-box">
+            <div class="instructions-title">Petunjuk & Ketentuan Pasien:</div>
+            <ul class="instructions-list">
+              <li>Mohon tiba di poliklinik sekurang-kurangnya <strong>30 menit</strong> sebelum perkiraan waktu pelayanan.</li>
+              <li>Tunjukkan struk digital atau cetak ini kepada petugas pendaftaran / anjungan pendaftaran mandiri (APM).</li>
+              <li>Bawalah kartu identitas resmi (KTP / KIA), kartu BPJS Kesehatan (jika menggunakan jaminan), serta rujukan terkait.</li>
+              <li>Nomor antrian dapat dibatalkan atau dipanggil ulang apabila pasien tidak hadir saat nomor dipanggil 3 kali.</li>
+            </ul>
           </div>
 
-          <button class="print-btn" onclick="window.print()">Cetak / Simpan PDF</button>
+          <div class="ticket-footer">
+            <div>Waktu Registrasi & Cetak: <strong>${printTime}</strong></div>
+            <div>Validitas Sistem: <strong>Terverifikasi Digital SIMRS</strong></div>
+          </div>
+
+          <div class="btn-actions no-print">
+            <button class="btn btn-primary" onclick="window.print()">
+              🖨️ Cetak / Simpan PDF (1024px)
+            </button>
+          </div>
         </div>
 
         <script>
           window.onload = function() {
             setTimeout(function() {
               window.print();
-            }, 300);
+            }, 350);
           };
         </script>
       </body>
@@ -768,27 +876,32 @@ export function AiChatScreen() {
               e.preventDefault()
               handleSendMessage()
             }}
-            className="flex items-center justify-between gap-3 px-4 py-2 sm:py-3 shadow-lg transition-all"
+            className="flex items-end justify-between gap-3 px-4 py-2 sm:py-2.5 shadow-lg transition-all rounded-3xl"
             style={{
               background: '#535353',
-              borderRadius: 999,
             }}
           >
-            <input
-              type="text"
+            <textarea
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Ketik pesan atau keluhan Anda..."
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  handleSendMessage()
+                }
+              }}
+              rows={1}
+              placeholder="Ketik pesan atau keluhan Anda... (Shift + Enter untuk baris baru)"
               disabled={loading}
-              className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-300 focus:outline-hidden font-sans px-1"
+              className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-300 focus:outline-hidden font-sans px-1 py-1 resize-none max-h-32 overflow-y-auto leading-relaxed"
             />
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 pb-0.5">
               <button
                 type="submit"
                 disabled={loading || !inputValue.trim()}
                 aria-label="Kirim Pesan"
-                className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-white text-slate-800 transition hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
+                className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-white text-slate-800 transition hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs shrink-0"
               >
                 <Send className="size-4 text-slate-800 translate-x-px" />
               </button>

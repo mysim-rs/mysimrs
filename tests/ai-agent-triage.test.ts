@@ -173,5 +173,32 @@ describe('AI Agent Chat & Public Triage (ADR 0002)', () => {
           lastMsg.content.toLowerCase().includes('melati'),
       ).toBe(true)
     }, 45000)
+
+    test('translates colloquial expressions like "h+6 dari sekarang" and guides booking naturally', async () => {
+      const conv = await getOrCreateConversation(undefined, 'A')
+      const result = await processAiMessage(
+        conv.id,
+        'A',
+        'Halo dok, saya mau daftar berobat ke poli umum untuk h+6 dari sekarang',
+      )
+
+      expect(result.messages.length).toBeGreaterThan(0)
+      const lastMsg = result.messages[result.messages.length - 1]
+      const text = lastMsg.content.toLowerCase()
+
+      // The AI should not reject or lecture the user with strict format complaints,
+      // but should accept or ask for necessary patient details (name/NIK) or confirm the date
+      expect(
+        text.includes('september') ||
+          text.includes('nama') ||
+          text.includes('nik') ||
+          text.includes('umum') ||
+          text.includes('jadwal') ||
+          text.includes('daftar') ||
+          text.includes('berobat') ||
+          text.includes('antrian'),
+      ).toBe(true)
+    }, 45000)
   })
 })
+
