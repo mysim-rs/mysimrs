@@ -19,7 +19,8 @@
     "db:pull": "drizzle-kit pull",
     "db:studio": "drizzle-kit studio",
     "seed:accounts": "bun --env-file=.env.local scripts/seed-accounts.ts",
-    "satusehat:locations": "bun --env-file=.env.local scripts/create-satusehat-locations.ts"
+    "satusehat:locations": "bun --env-file=.env.local scripts/create-satusehat-locations.ts",
+    "test:ai": "bun --env-file=.env.local scripts/test-ai-agent.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
