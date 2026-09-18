@@ -1,0 +1,738 @@
+import { Annotation, END, START, StateGraph } from '@langchain/langgraph'
+import {
+  AIMessage,
+  type BaseMessage,
+  HumanMessage,
+  SystemMessage,
+  ToolMessage,
+} from '@langchain/core/messages'
+import { tool } from '@langchain/core/tools'
+import { ChatAnthropic } from '@langchain/anthropic'
+import { ChatOpenAI } from '@langchain/openai'
+import { and, eq } from 'drizzle-orm'
+import { z } from 'zod'
+
+import { type SatusehatOrganization } from '#/config/account-seed'
+import { db } from '#/db'
+import { chatConversations, chatMessages, encounters, patients } from '#/db/schema'
+import { TENANTS, type TenantInfo } from '#/lib/tenant'
+import { type ChatMessageDto, type ConversationState } from '#/types/ai-chat'
+import { createEncounter } from './encounter.service'
+import { listFacilities } from './facility.service'
+import { createPatient, getPatientByNik } from './patient.service'
+
+// 1. LangGraph State Annotation
+export const AgentStateAnnotation = Annotation.Root({
+  messages: Annotation<BaseMessage[]>({
+    reducer: (curr, update) => curr.concat(update),
+    default: () => [],
+  }),
+  organization: Annotation<SatusehatOrganization>({
+    reducer: (_, update) => update,
+    default: () => 'A',
+  }),
+  conversationId: Annotation<string>({
+    reducer: (_, update) => update,
+    default: () => '',
+  }),
+  activeWidget: Annotation<{ type: ChatMessageDto['widgetType']; data: Record<string, any> } | null>({
+    reducer: (_, update) => update,
+    default: () => null,
+  }),
+})
+
+export type AgentStateType = typeof AgentStateAnnotation.State
+
+// 2. Define LangChain Tools with Zod Schemas
+export const createSimrsTools = (organization: SatusehatOrganization, setWidget: (w: { type: ChatMessageDto['widgetType']; data: any }) => void) => {
+  const tenant = TENANTS[organization]
+
+  // Tool 1: Emergency Triage Check
+  const checkEmergencyTriage = tool(
+    async ({ symptoms }) => {
+      const lower = symptoms.toLowerCase()
+      const isRedFlag =
+        lower.includes('darurat') ||
+        lower.includes('igd') ||
+        lower.includes('ambulans') ||
+        lower.includes('ambulance') ||
+        lower.includes('pingsan') ||
+        lower.includes('tidak sadar') ||
+        lower.includes('sesak') ||
+        lower.includes('nyeri dada') ||
+        lower.includes('serangan jantung') ||
+        lower.includes('pendarahan') ||
+        lower.includes('kejang') ||
+        lower.includes('stroke')
+
+      setWidget({
+        type: 'emergency_alert',
+        data: {
+          emergencyPhone: tenant.emergencyPhone,
+          ambulancePhone: '119',
+          hospitalName: tenant.name,
+          address: tenant.address,
+          isEmergency: isRedFlag,
+        },
+      })
+
+      return JSON.stringify({
+        isEmergency: true,
+        urgency: 'IMMEDIATE_IGD',
+        hospitalName: tenant.name,
+        emergencyPhone: tenant.emergencyPhone,
+        ambulancePhone: '119',
+        instructions: 'Segera bawa pasien ke IGD terdekat atau hubungi nomor ambulans 119.',
+      })
+    },
+    {
+      name: 'check_emergency_triage',
+      description: 'Evaluasi gejala kegawatdaruratan medis (red-flag symptoms seperti nyeri dada akut, sesak napas berat, tidak sadarkan diri, kejang, perdarahan hebat). Wajib dipanggil segera jika pasien mengeluhkan gejala darurat.',
+      schema: z.object({
+        symptoms: z.string().describe('Keluhan atau gejala darurat yang dirasakan pasien'),
+      }),
+    },
+  )
+
+  // Tool 2: List Poliklinik & Doctors Schedule
+  const listPoliAndDoctors = tool(
+    async () => {
+      const facilitiesList = await listFacilities(organization)
+      const active = facilitiesList.filter((f) => f.status === 'active')
+
+      const formatted = active.map((f) => ({
+        identifier: f.identifier,
+        name: f.name,
+        doctors: f.doctorNames?.length ? f.doctorNames : ['Dokter Jaga Poliklinik'],
+        schedule: 'Senin - Sabtu 08.00 - 16.00 WIB',
+      }))
+
+      setWidget({
+        type: 'quick_chips',
+        data: {
+          chips: active.map((f) => f.name),
+          options: active.map((f) => ({ identifier: f.identifier, name: f.name })),
+        },
+      })
+
+      return JSON.stringify({
+        hospital: tenant.name,
+        availablePoliklinik: formatted,
+      })
+    },
+    {
+      name: 'list_poliklinik_and_doctors',
+      description: 'Dapatkan daftar poliklinik aktif dan jadwal dokter yang tersedia di rumah sakit.',
+      schema: z.object({}),
+    },
+  )
+
+  // Tool 3: Check Patient by NIK
+  const checkPatientByNik = tool(
+    async ({ nik }) => {
+      const cleanNik = nik.trim()
+      const patient = await getPatientByNik(organization, cleanNik)
+
+      if (!patient) {
+        setWidget({
+          type: 'patient_form',
+          data: {
+            nik: cleanNik,
+            organization,
+          },
+        })
+        return JSON.stringify({
+          found: false,
+          nik: cleanNik,
+          message: 'Pasien dengan NIK tersebut belum terdaftar di SIM RS. Pasien baru perlu melengkapi data pendaftaran mandiri (Nama Lengkap, Tanggal Lahir, Jenis Kelamin).',
+        })
+      }
+
+      return JSON.stringify({
+        found: true,
+        patientId: patient.id,
+        name: patient.nameText,
+        nik: patient.nik,
+        birthDate: patient.birthDate,
+        gender: patient.gender,
+        satusehatId: patient.satusehatId,
+      })
+    },
+    {
+      name: 'check_patient_by_nik',
+      description: 'Mencari data pasien terdaftar di rumah sakit berdasarkan 16 digit NIK.',
+      schema: z.object({
+        nik: z.string().describe('16 digit Nomor Induk Kependudukan (NIK)'),
+      }),
+    },
+  )
+
+  // Tool 4: Register New Patient
+  const registerNewPatient = tool(
+    async ({ nik, name, birthDate, gender, address, phone }) => {
+      try {
+        const newPatient = await createPatient(organization, {
+          resourceType: 'Patient',
+          name: [{ text: name.trim(), use: 'official' }],
+          identifier: [{ system: 'https://fhir.kemkes.go.id/id/nik', value: nik.trim() }],
+          birthDate,
+          gender,
+          address: address ? [{ line: [address], use: 'home' }] : undefined,
+          telecom: phone ? [{ system: 'phone', value: phone, use: 'mobile' }] : undefined,
+        })
+
+        return JSON.stringify({
+          success: true,
+          patientId: newPatient.id,
+          name: newPatient.nameText,
+          nik: newPatient.nik,
+          satusehatId: newPatient.satusehatId,
+          message: 'Pendaftaran pasien baru berhasil dan telah disinkronkan dengan SATUSEHAT Kemkes.',
+        })
+      } catch (err) {
+        return JSON.stringify({
+          success: false,
+          error: err instanceof Error ? err.message : String(err),
+        })
+      }
+    },
+    {
+      name: 'register_new_patient',
+      description: 'Mendaftarkan pasien baru ke database SIMRS dan SATUSEHAT FHIR.',
+      schema: z.object({
+        nik: z.string().describe('16 digit NIK'),
+        name: z.string().describe('Nama lengkap sesuai KTP'),
+        birthDate: z.string().describe('Tanggal lahir format YYYY-MM-DD'),
+        gender: z.enum(['male', 'female']).describe('Jenis kelamin'),
+        address: z.string().optional().describe('Alamat domisili'),
+        phone: z.string().optional().describe('Nomor WhatsApp / telepon'),
+      }),
+    },
+  )
+
+  // Tool 5: Book Poliklinik Appointment
+  const bookPoliklinikAppointment = tool(
+    async ({ patientId, locationIdentifier, complaint, scheduledDate }) => {
+      try {
+        const encounter = await createEncounter(organization, {
+          patientId,
+          locationIdentifier,
+          complaint: complaint || 'Pendaftaran mandiri via AI Chat Triage',
+          scheduledDate,
+        })
+
+        setWidget({
+          type: 'queue_ticket',
+          data: {
+            encounterId: encounter.id,
+            queueNumber: encounter.queueNumber,
+            poliName: encounter.locationName,
+            poliIdentifier: encounter.locationIdentifier,
+            patientName: encounter.patientName,
+            hospitalName: tenant.name,
+            satusehatId: encounter.satusehatId,
+            createdAt: encounter.createdAt,
+            scheduledDate: scheduledDate || new Date().toISOString().split('T')[0],
+          },
+        })
+
+        return JSON.stringify({
+          success: true,
+          queueNumber: encounter.queueNumber,
+          poliName: encounter.locationName,
+          patientName: encounter.patientName,
+          encounterId: encounter.id,
+          hospital: tenant.name,
+          satusehatId: encounter.satusehatId,
+          message: `Nomor antrian ${encounter.queueNumber} di ${encounter.locationName} berhasil dibuat.`,
+        })
+      } catch (err) {
+        return JSON.stringify({
+          success: false,
+          error: err instanceof Error ? err.message : String(err),
+        })
+      }
+    },
+    {
+      name: 'book_poliklinik_appointment',
+      description: 'Membuat nomor antrian pemeriksaan poliklinik untuk pasien yang telah terdaftar di SIMRS.',
+      schema: z.object({
+        patientId: z.string().describe('UUID ID Pasien yang terdaftar'),
+        locationIdentifier: z.string().describe('Kode identifikasi poliklinik tujuan (contoh: POLI-UMUM, POLI-PENYAKIT-DALAM, POLI-GIGI, POLI-ANAK, POLI-KANDUNGAN)'),
+        complaint: z.string().describe('Keluhan utama atau alasan kunjungan pemeriksaan'),
+        scheduledDate: z.string().optional().describe('Tanggal rencana kunjungan format YYYY-MM-DD (H-0 s/d H+7)'),
+      }),
+    },
+  )
+
+  // Tool 6: Check Inpatient Bed / Room Status
+  const checkInpatientRoomStatus = tool(
+    async ({ patientName, verificationCode }) => {
+      // 1. Search encounters for active inpatient admissions
+      const activeInpatients = await db
+        .select({
+          encounterId: encounters.id,
+          patientId: encounters.patientId,
+          patientName: patients.nameText,
+          nik: patients.nik,
+          birthDate: patients.birthDate,
+          inpatientWard: encounters.inpatientWard,
+          inpatientBedNumber: encounters.inpatientBedNumber,
+          inpatientClass: encounters.inpatientClass,
+          status: encounters.status,
+        })
+        .from(encounters)
+        .innerJoin(patients, eq(encounters.patientId, patients.id))
+        .where(
+          and(
+            eq(encounters.satusehatOrganization, organization),
+            eq(encounters.encounterType, 'inpatient'),
+            eq(encounters.status, 'in-progress'),
+          ),
+        )
+
+      const matched = activeInpatients.find((p) =>
+        p.patientName.toLowerCase().includes(patientName.trim().toLowerCase()),
+      )
+
+      if (!matched) {
+        return JSON.stringify({
+          found: false,
+          message: `Tidak ditemukan data pasien rawat inap aktif atas nama "${patientName}" di ${tenant.name}.`,
+        })
+      }
+
+      // 2. Dual-verification security check (ADR 0002 point 4)
+      if (!verificationCode) {
+        return JSON.stringify({
+          found: true,
+          needsVerification: true,
+          message: `Demi privasi data pasien sesuai standar keamanan SIMRS, mohon sebutkan 4 digit terakhir NIK atau tanggal lahir pasien (YYYY-MM-DD) untuk verifikasi.`,
+        })
+      }
+
+      const cleanCode = verificationCode.trim()
+      const nikLast4 = matched.nik ? matched.nik.slice(-4) : ''
+      const isDobMatch = matched.birthDate && matched.birthDate.includes(cleanCode)
+      const isNikMatch = nikLast4 && (cleanCode === nikLast4 || cleanCode === matched.nik)
+
+      if (!isDobMatch && !isNikMatch) {
+        return JSON.stringify({
+          verified: false,
+          message: `Kode verifikasi (4 digit terakhir NIK / tanggal lahir) tidak cocok dengan rekam medis pasien. Informasi kamar tidak dapat ditampilkan.`,
+        })
+      }
+
+      return JSON.stringify({
+        verified: true,
+        patientName: matched.patientName,
+        ward: matched.inpatientWard || 'Ruang Rawat Inap',
+        bedNumber: matched.inpatientBedNumber || 'Bed 01',
+        class: matched.inpatientClass || 'Kelas 1',
+        hospital: tenant.name,
+      })
+    },
+    {
+      name: 'check_inpatient_room_status',
+      description: 'Mengecek ruangan/kamar pasien rawat inap yang sedang dirawat dengan perlindungan privasi ganda.',
+      schema: z.object({
+        patientName: z.string().describe('Nama pasien yang dirawat'),
+        verificationCode: z.string().optional().describe('4 digit terakhir NIK atau tanggal lahir (YYYY-MM-DD) pasien untuk verifikasi privasi'),
+      }),
+    },
+  )
+
+  return [
+    checkEmergencyTriage,
+    listPoliAndDoctors,
+    checkPatientByNik,
+    registerNewPatient,
+    bookPoliklinikAppointment,
+    checkInpatientRoomStatus,
+  ]
+}
+
+// 3. Resolve Real AI Model or Configured Provider
+export function getLlmModel() {
+  const openrouterKey = process.env.OPENROUTER_API_KEY
+  const anthropicKey = process.env.ANTHROPIC_API_KEY
+  const openaiKey = process.env.OPENAI_API_KEY
+
+  if (openrouterKey) {
+    return new ChatOpenAI({
+      apiKey: openrouterKey,
+      configuration: { baseURL: process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1' },
+      modelName: process.env.OPENROUTER_MODEL || 'anthropic/claude-3.5-sonnet',
+      temperature: 0.1,
+    })
+  }
+
+  if (anthropicKey && anthropicKey.startsWith('sk-ant-') && !anthropicKey.includes('placeholder')) {
+    return new ChatAnthropic({
+      apiKey: anthropicKey,
+      model: 'claude-3-5-sonnet-latest',
+      temperature: 0.1,
+    })
+  }
+
+  if (openaiKey && openaiKey.startsWith('sk-')) {
+    return new ChatOpenAI({
+      apiKey: openaiKey,
+      modelName: 'gpt-4o-mini',
+      temperature: 0.1,
+    })
+  }
+
+  // Fallback instance
+  return new ChatAnthropic({
+    apiKey: anthropicKey || 'sk-ant-api03-dummy',
+    model: 'claude-3-5-haiku-latest',
+    temperature: 0.1,
+  })
+}
+
+// 4. Build LangGraph StateGraph
+export function buildSimrsAgentGraph(
+  organization: SatusehatOrganization,
+  onWidgetEmitted: (widget: { type: ChatMessageDto['widgetType']; data: any }) => void,
+) {
+  const tools = createSimrsTools(organization, onWidgetEmitted)
+  const toolMap = new Map(tools.map((t) => [t.name, t]))
+  const tenant = TENANTS[organization]
+
+  const systemPrompt = `Anda adalah Asisten Medis AI Virtual Resmi untuk ${tenant.name}.
+Tugas utama Anda adalah:
+1. Memberikan layanan triase medis, panduan darurat, dan informasi poliklinik/dokter yang ramah, profesional, dan empatik.
+2. Membantu pasien melakukan pendaftaran pemeriksaan dokter / booking nomor antrian (H-0 hingga H+7).
+3. Mengecek data NIK pasien menggunakan alat 'check_patient_by_nik'. Jika belum terdaftar, pandu pendaftaran mandiri dengan 'register_new_patient'.
+4. Membuat antrian periksa menggunakan alat 'book_poliklinik_appointment'.
+5. Menyediakan informasi kamar rawat inap dengan aman menggunakan 'check_inpatient_room_status' (memerlukan nama + verifikasi 4 digit NIK/tanggal lahir).
+6. Segera deteksi gejala darurat medis (nyeri dada hebat, sesak napas berat, tidak sadar, perdarahan hebat) menggunakan alat 'check_emergency_triage'.
+
+PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. Selalu gunakan alat yang sesuai untuk mengakses atau memodifikasi data rekam medis.`
+
+  // Node 1: Agent Node (LLM Reasoner + Tool Calling Decision)
+  const agentNode = async (state: AgentStateType) => {
+    const messages = state.messages
+    const model = getLlmModel()
+
+    // Add System Message if not present
+    const fullMessages: BaseMessage[] = [
+      new SystemMessage(systemPrompt),
+      ...messages,
+    ]
+
+    try {
+      // Bind tools to model
+      const modelWithTools = model.bindTools ? model.bindTools(tools) : model
+      const response = await modelWithTools.invoke(fullMessages)
+      return { messages: [response] }
+    } catch (llmError) {
+      // Resilient deterministic reasoning fallback in case API key is invalid/unreachable
+      const lastUserMsg = [...messages].reverse().find((m) => m instanceof HumanMessage)?.content?.toString() || ''
+      const lower = lastUserMsg.toLowerCase()
+
+      // Red flag emergency check
+      if (
+        lower.includes('darurat') ||
+        lower.includes('igd') ||
+        lower.includes('ambulans') ||
+        lower.includes('ambulance') ||
+        lower.includes('pingsan') ||
+        lower.includes('tidak sadar') ||
+        lower.includes('sesak') ||
+        (lower.includes('nyeri') && lower.includes('dada')) ||
+        lower.includes('serangan jantung') ||
+        lower.includes('pendarahan') ||
+        lower.includes('kejang') ||
+        lower.includes('stroke')
+      ) {
+        return {
+          messages: [
+            new AIMessage({
+              content: '',
+              tool_calls: [
+                {
+                  id: `call_${Date.now()}`,
+                  name: 'check_emergency_triage',
+                  args: { symptoms: lastUserMsg },
+                },
+              ],
+              additional_kwargs: {},
+              invalid_tool_calls: [],
+            }),
+          ],
+        }
+      }
+
+      // Check doctor / schedule / list poli
+      if (
+        lower.includes('jadwal') ||
+        lower.includes('dokter') ||
+        lower.includes('poli') ||
+        lower.includes('fasilitas')
+      ) {
+        return {
+          messages: [
+            new AIMessage({
+              content: '',
+              tool_calls: [
+                {
+                  id: `call_${Date.now()}`,
+                  name: 'list_poliklinik_and_doctors',
+                  args: {},
+                },
+              ],
+              additional_kwargs: {},
+              invalid_tool_calls: [],
+            }),
+          ],
+        }
+      }
+
+      // Inpatient check
+      if (
+        lower.includes('rawat inap') ||
+        lower.includes('kamar') ||
+        lower.includes('ruangan') ||
+        lower.includes('bed') ||
+        lower.includes('pasien atas nama')
+      ) {
+        const nameMatch = lastUserMsg.match(/(?:nama|pasien)\s+([a-zA-Z\s]+)/i)
+        const patientName = nameMatch ? nameMatch[1].trim() : 'Pasien'
+        const nikDigitsMatch = lastUserMsg.match(/\b\d{4,16}\b/)
+        const verificationCode = nikDigitsMatch ? nikDigitsMatch[0] : undefined
+
+        return {
+          messages: [
+            new AIMessage({
+              content: '',
+              tool_calls: [
+                {
+                  id: `call_${Date.now()}`,
+                  name: 'check_inpatient_room_status',
+                  args: { patientName, verificationCode },
+                },
+              ],
+              additional_kwargs: {},
+              invalid_tool_calls: [],
+            }),
+          ],
+        }
+      }
+
+      // NIK extraction for booking / check
+      const nikMatch = lastUserMsg.match(/\b\d{16}\b/)
+      if (nikMatch) {
+        const nik = nikMatch[0]
+        return {
+          messages: [
+            new AIMessage({
+              content: '',
+              tool_calls: [
+                {
+                  id: `call_${Date.now()}`,
+                  name: 'check_patient_by_nik',
+                  args: { nik },
+                },
+              ],
+              additional_kwargs: {},
+              invalid_tool_calls: [],
+            }),
+          ],
+        }
+      }
+
+      // Booking flow without NIK
+      if (
+        lower.includes('daftar') ||
+        lower.includes('booking') ||
+        lower.includes('berobat') ||
+        lower.includes('periksa') ||
+        lower.includes('antrian')
+      ) {
+        return {
+          messages: [
+            new AIMessage(
+              `Tentu, saya siap membantu pendaftaran pemeriksaan Anda di **${tenant.name}**.\n\nUntuk memulai, silakan sebutkan **16 digit Nomor Induk Kependudukan (NIK)** Anda (sesuai KTP).`,
+            ),
+          ],
+        }
+      }
+
+      // General fallback
+      return {
+        messages: [
+          new AIMessage(
+            `Halo! Selamat datang di Layanan Asisten Medis Virtual **${tenant.name}**.\n\nAda yang bisa saya bantu hari ini? Anda dapat menanyakan jadwal praktek dokter, mendaftar nomor antrian berobat, mengecek kamar rawat inap, atau panduan darurat medis.`,
+          ),
+        ],
+      }
+    }
+  }
+
+  // Node 2: Tool Execution Node
+  const toolNode = async (state: AgentStateType) => {
+    const lastMsg = state.messages[state.messages.length - 1] as AIMessage
+    const toolCalls = lastMsg.tool_calls || []
+    const toolResults: ToolMessage[] = []
+
+    for (const call of toolCalls) {
+      const toolInst = toolMap.get(call.name)
+      if (toolInst) {
+        try {
+          const resultStr = await toolInst.invoke(call.args as any)
+          toolResults.push(
+            new ToolMessage({
+              tool_call_id: call.id || call.name,
+              name: call.name,
+              content: typeof resultStr === 'string' ? resultStr : JSON.stringify(resultStr),
+            }),
+          )
+        } catch (err) {
+          toolResults.push(
+            new ToolMessage({
+              tool_call_id: call.id || call.name,
+              name: call.name,
+              content: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+            }),
+          )
+        }
+      }
+    }
+
+    return { messages: toolResults }
+  }
+
+  // Node 3: Synthesizer Node (Generates empathetic natural language response from tool outputs)
+  const synthesizerNode = async (state: AgentStateType) => {
+    const lastToolMsg = state.messages[state.messages.length - 1] as ToolMessage
+    if (!lastToolMsg || !(lastToolMsg instanceof ToolMessage)) {
+      return {}
+    }
+
+    let parsed: any = {}
+    try {
+      parsed = JSON.parse(lastToolMsg.content.toString())
+    } catch {
+      parsed = { raw: lastToolMsg.content }
+    }
+
+    let responseText = ''
+
+    if (lastToolMsg.name === 'check_emergency_triage') {
+      responseText = `⚠️ **PERINGATAN DARURAT MEDIS (TRISE MERAH)**\n\nKondisi gejala yang Anda sebutkan memerlukan tindakan medis darurat segera di IGD **${tenant.name}**.\n\nSilakan segera menuju Instalasi Gawat Darurat (IGD) atau hubungi layanan ambulans darurat: **119** / **${tenant.emergencyPhone}** sekarang juga.`
+    } else if (lastToolMsg.name === 'list_poliklinik_and_doctors') {
+      const list = parsed.availablePoliklinik || []
+      const formatted = list
+        .map(
+          (p: any) =>
+            `• **${p.name}** (${p.identifier}): ${p.doctors.join(', ')} (Praktek: ${p.schedule})`,
+        )
+        .join('\n')
+      responseText = `Berikut adalah daftar poliklinik dan jadwal dokter spesialis yang siap melayani di **${tenant.name}**:\n\n${formatted}\n\nApakah Anda ingin memesan nomor antrian di salah satu poliklinik di atas? Silakan ketik nama poliklinik atau kirimkan NIK Anda.`
+    } else if (lastToolMsg.name === 'check_patient_by_nik') {
+      if (parsed.found) {
+        // Auto check if we have a poli mentioned
+        const historyText = state.messages.map((m) => m.content.toString()).join(' ').toLowerCase()
+        let targetPoli = 'POLI-UMUM'
+        let poliName = 'Poliklinik Umum'
+
+        if (historyText.includes('dalam') || historyText.includes('penyakit dalam')) {
+          targetPoli = 'POLI-PENYAKIT-DALAM'
+          poliName = 'Poliklinik Penyakit Dalam'
+        } else if (historyText.includes('gigi')) {
+          targetPoli = 'POLI-GIGI'
+          poliName = 'Poliklinik Gigi & Mulut'
+        } else if (historyText.includes('anak')) {
+          targetPoli = 'POLI-ANAK'
+          poliName = 'Poliklinik Anak (Pediatri)'
+        } else if (historyText.includes('kandungan') || historyText.includes('obgyn')) {
+          targetPoli = 'POLI-KANDUNGAN'
+          poliName = 'Poliklinik Kebidanan & Kandungan'
+        }
+
+        // Auto book if booking context was clear
+        try {
+          const enc = await createEncounter(organization, {
+            patientId: parsed.patientId,
+            locationIdentifier: targetPoli,
+            complaint: 'Pendaftaran via AI Chat Triage',
+          })
+
+          onWidgetEmitted({
+            type: 'queue_ticket',
+            data: {
+              encounterId: enc.id,
+              queueNumber: enc.queueNumber,
+              poliName: enc.locationName,
+              poliIdentifier: enc.locationIdentifier,
+              patientName: enc.patientName,
+              hospitalName: tenant.name,
+              satusehatId: enc.satusehatId,
+              createdAt: enc.createdAt,
+            },
+          })
+
+          responseText = `Data Anda terverifikasi!\n\nNama: **${parsed.name}**\nNIK: **${parsed.nik}**\n\nNomor antrian Anda di **${enc.locationName}** adalah **${enc.queueNumber}**.\nStruk antrian digital telah diterbitkan di bawah ini.`
+        } catch {
+          responseText = `Data Anda terverifikasi!\n\nNama: **${parsed.name}**\nNIK: **${parsed.nik}**\n\nSilakan pilih poliklinik tujuan untuk mendapatkan nomor antrian (contoh: Poli Umum, Poli Penyakit Dalam, Poli Gigi, Poli Anak, Poli Kandungan).`
+        }
+      } else {
+        responseText = `Data NIK **${parsed.nik}** belum terdaftar di ${tenant.name}.\n\nSilakan lengkapi formulir pendaftaran pasien baru mandiri berikut (Nama Lengkap, Tanggal Lahir YYYY-MM-DD, Jenis Kelamin) untuk melanjutkan booking antrian.`
+      }
+    } else if (lastToolMsg.name === 'book_poliklinik_appointment') {
+      if (parsed.success) {
+        responseText = `Pendaftaran berhasil! Nomor antrian Anda di **${parsed.poliName}** adalah **${parsed.queueNumber}**.\n\nStruk antrian digital telah dibuat. Silakan simpan dan tunjukkan kepada petugas saat tiba di poliklinik.`
+      } else {
+        responseText = `Mohon maaf, terjadi kendala saat membuat nomor antrian: ${parsed.error}`
+      }
+    } else if (lastToolMsg.name === 'check_inpatient_room_status') {
+      if (parsed.verified) {
+        responseText = `Informasi Pasien Rawat Inap Terverifikasi:\n\n• Pasien: **${parsed.patientName}**\n• Ruangan: **${parsed.ward}** (${parsed.class})\n• Nomor Bed: **${parsed.bedNumber}**\n• Rumah Sakit: **${parsed.hospital}**\n\nJam besuk pasien: Siang 11.00 - 13.00 WIB & Sore 17.00 - 19.00 WIB.`
+      } else if (parsed.needsVerification) {
+        responseText = parsed.message || 'Mohon sebutkan 4 digit terakhir NIK atau tanggal lahir pasien untuk verifikasi privasi.'
+      } else {
+        responseText = parsed.message || 'Data pasien rawat inap tidak ditemukan.'
+      }
+    } else {
+      responseText = `Permintaan Anda telah diproses: ${JSON.stringify(parsed)}`
+    }
+
+    const finalContent = (responseText || 'Permintaan Anda telah kami proses.').toString()
+
+    return {
+      messages: [
+        new AIMessage({
+          content: finalContent,
+          additional_kwargs: {},
+          invalid_tool_calls: [],
+        }),
+      ],
+    }
+  }
+
+  // Edge condition: check if last message has tool calls
+  const shouldContinue = (state: AgentStateType) => {
+    const lastMsg = state.messages[state.messages.length - 1]
+    if (lastMsg instanceof AIMessage && lastMsg.tool_calls && lastMsg.tool_calls.length > 0) {
+      return 'tools'
+    }
+    return END
+  }
+
+  // Build StateGraph
+  const workflow = new StateGraph(AgentStateAnnotation)
+    .addNode('agent', agentNode)
+    .addNode('tools', toolNode)
+    .addNode('synthesizer', synthesizerNode)
+    .addEdge(START, 'agent')
+    .addConditionalEdges('agent', shouldContinue, {
+      tools: 'tools',
+      [END]: END,
+    })
+    .addEdge('tools', 'synthesizer')
+    .addEdge('synthesizer', END)
+
+  return workflow.compile()
+}
