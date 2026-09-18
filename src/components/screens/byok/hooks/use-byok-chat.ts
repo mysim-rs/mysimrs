@@ -28,7 +28,9 @@ export function useByokChat(
   onEncounterUpdated?: () => void,
 ) {
   const [chats, setChats] = React.useState<ChatSession[]>(INITIAL_CHATS)
-  const [activeChatId, setActiveChatId] = React.useState('chat-2')
+  const [activeChatId, setActiveChatId] = React.useState(
+    INITIAL_CHATS[0]?.id || 'chat-1',
+  )
   const [editingChatId, setEditingChatId] = React.useState<string | null>(null)
   const [editingTitle, setEditingTitle] = React.useState('')
   const [isHistoryOpen, setIsHistoryOpen] = React.useState(false)

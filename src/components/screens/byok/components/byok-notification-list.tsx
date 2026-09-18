@@ -44,36 +44,48 @@ export function ByokNotificationList({
 
       {/* Notifikasi List */}
       <ScrollArea className="flex-1 p-2 text-xs">
-        <div className="space-y-1.5">
-          {notifications.map((notif) => (
-            <div
-              key={notif.id}
-              onClick={() => onOpenNotification(notif)}
-              className={`p-3 rounded-xl border transition-all cursor-pointer text-left space-y-1.5 ${
-                !notif.read
-                  ? 'bg-card border-primary/40 shadow-xs hover:border-primary/70 hover:shadow-sm'
-                  : 'bg-muted/20 border-border/60 hover:bg-muted/40 hover:border-border text-muted-foreground'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-1.5">
-                <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                  {!notif.read && (
-                    <span className="size-1.5 rounded-full bg-primary shrink-0" />
-                  )}
-                  <span className="text-xs leading-tight truncate">
-                    {notif.title}
+        {notifications.length === 0 ? (
+          <div className="h-44 flex flex-col items-center justify-center text-center text-muted-foreground gap-2 p-4">
+            <div className="p-2.5 rounded-full bg-muted/60 text-muted-foreground">
+              <Bell className="size-4" />
+            </div>
+            <p className="text-xs font-medium text-foreground">Tidak ada notifikasi</p>
+            <p className="text-[11px] text-muted-foreground max-w-[190px] leading-relaxed">
+              Pemberitahuan kendala farmasi dan rujukan akan muncul di sini secara otomatis.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            {notifications.map((notif) => (
+              <div
+                key={notif.id}
+                onClick={() => onOpenNotification(notif)}
+                className={`p-3 rounded-xl border transition-all cursor-pointer text-left space-y-1.5 ${
+                  !notif.read
+                    ? 'bg-card border-primary/40 shadow-xs hover:border-primary/70 hover:shadow-sm'
+                    : 'bg-muted/20 border-border/60 hover:bg-muted/40 hover:border-border text-muted-foreground'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                    {!notif.read && (
+                      <span className="size-1.5 rounded-full bg-primary shrink-0" />
+                    )}
+                    <span className="text-xs leading-tight truncate">
+                      {notif.title}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                    {notif.time}
                   </span>
                 </div>
-                <span className="text-[10px] font-mono text-muted-foreground shrink-0">
-                  {notif.time}
-                </span>
+                <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">
+                  {notif.description}
+                </p>
               </div>
-              <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">
-                {notif.description}
-              </p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </ScrollArea>
     </>
   )
