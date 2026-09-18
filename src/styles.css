@@ -389,3 +389,13 @@ a {
     color: var(--foreground);
   }
 }
+
+@media print {
+  header,
+  footer,
+  form,
+  button,
+  .no-print {
+    display: none !important;
+  }
+}

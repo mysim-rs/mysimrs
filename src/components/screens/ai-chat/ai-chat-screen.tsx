@@ -194,7 +194,213 @@ export function AiChatScreen() {
     }
   }
 
-  // 3. Reset conversation
+  // 4. Print queue ticket dedicated isolated slip
+  const handlePrintQueueTicket = (data: Record<string, any>) => {
+    const hospitalName = String(data.hospitalName || tenant.name)
+    const queueNumber = String(data.queueNumber || '001')
+    const locationName = String(data.locationName || data.poliName || 'Poliklinik')
+    const patientName = String(data.patientName || 'Pasien')
+    const patientNik = data.patientNik ? String(data.patientNik) : ''
+    const scheduleDate = String(data.date || data.scheduledDate || new Date().toISOString().split('T')[0])
+    const satusehatId = data.satusehatId ? String(data.satusehatId) : ''
+
+    const printWindow = window.open('', '_blank', 'width=450,height=650')
+    if (!printWindow) {
+      toast.error('Gagal membuka jendela cetak. Pastikan browser mengizinkan popup.')
+      return
+    }
+
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="utf-8">
+        <title>Struk Antrian - ${queueNumber} - ${patientName}</title>
+        <style>
+          @page {
+            size: 80mm auto;
+            margin: 4mm;
+          }
+          * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            color: #111;
+            background: #fff;
+            margin: 0;
+            padding: 12px;
+            font-size: 12px;
+            line-height: 1.4;
+          }
+          .ticket-card {
+            border: 2px solid #059669;
+            border-radius: 12px;
+            padding: 16px;
+            max-width: 320px;
+            margin: 0 auto;
+            text-align: center;
+          }
+          .hospital-name {
+            font-size: 14px;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: #065f46;
+            margin-bottom: 2px;
+          }
+          .ticket-badge {
+            display: inline-block;
+            background: #d1fae5;
+            color: #065f46;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+          }
+          .queue-box {
+            background: #ecfdf5;
+            border: 1px dashed #059669;
+            border-radius: 8px;
+            padding: 10px 6px;
+            margin: 8px 0;
+          }
+          .queue-label {
+            font-size: 10px;
+            font-weight: 700;
+            color: #4b5563;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+          }
+          .queue-number {
+            font-size: 42px;
+            font-weight: 900;
+            font-family: monospace, sans-serif;
+            color: #064e3b;
+            line-height: 1.1;
+            margin: 4px 0;
+          }
+          .poli-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: #1f2937;
+          }
+          .details-table {
+            width: 100%;
+            margin: 12px 0 8px 0;
+            font-size: 11px;
+            border-top: 1px dashed #d1d5db;
+            border-bottom: 1px dashed #d1d5db;
+            padding: 8px 0;
+            text-align: left;
+          }
+          .details-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+          }
+          .details-label {
+            color: #6b7280;
+          }
+          .details-value {
+            font-weight: 600;
+            color: #111827;
+            text-align: right;
+          }
+          .notes {
+            font-size: 9.5px;
+            color: #6b7280;
+            line-height: 1.35;
+            margin-top: 10px;
+          }
+          .print-btn {
+            display: block;
+            width: 100%;
+            padding: 8px;
+            background: #059669;
+            color: #fff;
+            font-weight: bold;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 12px;
+          }
+          @media print {
+            .print-btn {
+              display: none !important;
+            }
+            body {
+              padding: 0;
+            }
+            .ticket-card {
+              border: 1.5px solid #000;
+              max-width: 100%;
+            }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="ticket-card">
+          <div class="hospital-name">${hospitalName}</div>
+          <div class="ticket-badge">&bull; Struk Antrian Resmi SIMRS &bull;</div>
+          
+          <div class="queue-box">
+            <div class="queue-label">Nomor Antrian</div>
+            <div class="queue-number">${queueNumber}</div>
+            <div class="poli-name">${locationName}</div>
+          </div>
+
+          <div class="details-table">
+            <div class="details-row">
+              <span class="details-label">Nama Pasien:</span>
+              <span class="details-value">${patientName}</span>
+            </div>
+            ${patientNik ? `
+            <div class="details-row">
+              <span class="details-label">NIK:</span>
+              <span class="details-value">${patientNik}</span>
+            </div>` : ''}
+            <div class="details-row">
+              <span class="details-label">Tanggal:</span>
+              <span class="details-value">${scheduleDate}</span>
+            </div>
+            ${satusehatId ? `
+            <div class="details-row">
+              <span class="details-label">ID SATUSEHAT:</span>
+              <span class="details-value" style="font-family:monospace;font-size:9px;">${satusehatId}</span>
+            </div>` : ''}
+          </div>
+
+          <div class="notes">
+            &bull; Harap hadir 30 menit sebelum jam pemeriksaan.<br>
+            &bull; Tunjukkan struk ini kepada petugas loket pendaftaran / poli.<br>
+            &bull; Dicetak: ${new Date().toLocaleString('id-ID')}
+          </div>
+
+          <button class="print-btn" onclick="window.print()">Cetak / Simpan PDF</button>
+        </div>
+
+        <script>
+          window.onload = function() {
+            setTimeout(function() {
+              window.print();
+            }, 300);
+          };
+        </script>
+      </body>
+      </html>
+    `
+
+    printWindow.document.open()
+    printWindow.document.write(htmlContent)
+    printWindow.document.close()
+  }
+
+  // 5. Reset conversation
   const handleResetChat = () => {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(CONVERSATION_KEY)
@@ -451,7 +657,7 @@ export function AiChatScreen() {
                           <div className="flex justify-between">
                             <span>Jadwal:</span>
                             <span className="text-slate-800">
-                              {String(msg.widgetData.date)}
+                              {String(msg.widgetData.date || msg.widgetData.scheduledDate || new Date().toISOString().split('T')[0])}
                             </span>
                           </div>
                         </div>
@@ -460,7 +666,7 @@ export function AiChatScreen() {
                         <div className="pt-2 border-t border-slate-100 flex gap-2">
                           <Button
                             size="sm"
-                            onClick={() => window.print()}
+                            onClick={() => handlePrintQueueTicket(msg.widgetData)}
                             className="w-full rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 gap-1.5 text-xs"
                           >
                             <Printer className="size-3.5" /> Cetak / Simpan Struk

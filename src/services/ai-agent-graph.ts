@@ -781,11 +781,15 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
               encounterId: enc.id,
               queueNumber: enc.queueNumber,
               poliName: enc.locationName,
+              locationName: enc.locationName,
               poliIdentifier: enc.locationIdentifier,
               patientName: enc.patientName,
+              patientNik: parsed.nik,
               hospitalName: tenant.name,
               satusehatId: enc.satusehatId,
               createdAt: enc.createdAt,
+              date: new Date().toISOString().split('T')[0],
+              scheduledDate: new Date().toISOString().split('T')[0],
             },
           })
 
