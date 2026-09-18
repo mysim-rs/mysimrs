@@ -68,6 +68,7 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
     handleExecuteClinicalAction,
     handleExecutePharmacyRevision,
     handleExecuteReferralRevision,
+    reloadEncounters,
     selectedPoli,
     setSelectedPoli,
     availablePoliList,
@@ -153,6 +154,8 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
                   encounters={encountersList}
                   onPeriksaPasien={handlePeriksaPasien}
                   selectedPoli={selectedPoli}
+                  onReload={reloadEncounters}
+                  onOpenDocTab={handleOpenDocTab}
                 />
               )}
 
