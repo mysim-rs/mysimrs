@@ -383,6 +383,70 @@ export function updateSatusehatEncounter(
   return requestEncounter(organization, 'PUT', encounter, encounterId)
 }
 
+export function createSatusehatLocation(
+  organization: SatusehatOrganization,
+  location: JsonObject,
+) {
+  return requestFhirResource(organization, 'Location', 'POST', location)
+}
+
+export function updateSatusehatLocation(
+  organization: SatusehatOrganization,
+  locationId: string,
+  location: JsonObject,
+) {
+  return requestFhirResource(organization, 'Location', 'PUT', location, locationId)
+}
+
+export function getSatusehatLocationById(
+  organization: SatusehatOrganization,
+  locationId: string,
+) {
+  return requestFhirResource(organization, 'Location', 'GET', undefined, locationId)
+}
+
+export async function getSatusehatOrganization(
+  organization: SatusehatOrganization,
+  orgId?: string,
+): Promise<JsonObject | undefined> {
+  const credentials = getSatusehatCredentials(organization)
+  const targetId = orgId || credentials.organizationId
+  const accessToken = await getAccessToken(organization)
+  const path = `/Organization/${targetId}`
+
+  logger.info('satusehat.organization_request_started', {
+    organization,
+    organizationId: targetId,
+  })
+
+  const response = await fetch(`${credentials.fhirUrl}${path}`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/fhir+json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    signal: AbortSignal.timeout(15_000),
+  })
+
+  if (response.status === 401) {
+    tokenCache.delete(organization)
+  }
+
+  if (!response.ok) {
+    return undefined
+  }
+
+  return (await response.json()) as JsonObject
+}
+
+export function updateSatusehatOrganization(
+  organization: SatusehatOrganization,
+  orgId: string,
+  orgPayload: JsonObject,
+) {
+  return requestFhirResource(organization, 'Organization', 'PUT', orgPayload, orgId)
+}
+
 export function createSatusehatPatient(
   organization: SatusehatOrganization,
   patient: JsonObject,

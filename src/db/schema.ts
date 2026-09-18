@@ -272,3 +272,60 @@ export const encounterRelations = relations(encounters, ({ one }) => ({
   }),
 }))
 
+export const facilities = pgTable(
+  'facilities',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    satusehatOrganization: text('satusehat_organization').notNull().default('A'),
+    satusehatLocationId: text('satusehat_location_id'),
+    identifier: text('identifier').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    physicalType: text('physical_type').notNull().default('ro'),
+    status: text('status').notNull().default('active'),
+    doctorIds: jsonb('doctor_ids').$type<string[]>(),
+    doctorNames: jsonb('doctor_names').$type<string[]>(),
+    satusehatLastSyncedAt: timestamp('satusehat_last_synced_at', {
+      withTimezone: true,
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('facilities_org_idx').on(table.satusehatOrganization),
+    index('facilities_identifier_idx').on(table.identifier),
+  ],
+)
+
+export const hospitalProfiles = pgTable(
+  'hospital_profiles',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    satusehatOrganization: text('satusehat_organization').notNull().unique(),
+    satusehatOrgId: text('satusehat_org_id').notNull(),
+    name: text('name').notNull(),
+    phone: text('phone'),
+    email: text('email'),
+    address: text('address'),
+    city: text('city'),
+    postalCode: text('postal_code'),
+    active: boolean('active').notNull().default(true),
+    satusehatLastSyncedAt: timestamp('satusehat_last_synced_at', {
+      withTimezone: true,
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('hospital_profiles_org_idx').on(table.satusehatOrganization),
+  ],
+)
+

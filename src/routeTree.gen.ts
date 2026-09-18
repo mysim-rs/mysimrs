@@ -23,6 +23,11 @@ import { Route as ApiEncountersReferralAcceptRouteImport } from './routes/api/en
 import { Route as ApiEncountersReferralRejectRouteImport } from './routes/api/encounters/referral-reject'
 import { Route as ApiEncountersReferralReviseRouteImport } from './routes/api/encounters/referral-revise'
 import { Route as ApiEncountersRevisePrescriptionRouteImport } from './routes/api/encounters/revise-prescription'
+import { Route as ApiFacilitiesIndexRouteImport } from './routes/api/facilities/index'
+import { Route as ApiFacilitiesDeleteRouteImport } from './routes/api/facilities/delete'
+import { Route as ApiFacilitiesDoctorsRouteImport } from './routes/api/facilities/doctors'
+import { Route as ApiFacilitiesUpdateRouteImport } from './routes/api/facilities/update'
+import { Route as ApiHospitalProfileIndexRouteImport } from './routes/api/hospital-profile/index'
 import { Route as ApiLocationsIndexRouteImport } from './routes/api/locations/index'
 import { Route as ApiPatientsIndexRouteImport } from './routes/api/patients/index'
 import { Route as ApiPatientsPatientIdRouteImport } from './routes/api/patients/$patientId'
@@ -105,6 +110,31 @@ const ApiEncountersRevisePrescriptionRoute =
     path: '/api/encounters/revise-prescription',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiFacilitiesIndexRoute = ApiFacilitiesIndexRouteImport.update({
+  id: '/api/facilities/',
+  path: '/api/facilities/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFacilitiesDeleteRoute = ApiFacilitiesDeleteRouteImport.update({
+  id: '/api/facilities/delete',
+  path: '/api/facilities/delete',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFacilitiesDoctorsRoute = ApiFacilitiesDoctorsRouteImport.update({
+  id: '/api/facilities/doctors',
+  path: '/api/facilities/doctors',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFacilitiesUpdateRoute = ApiFacilitiesUpdateRouteImport.update({
+  id: '/api/facilities/update',
+  path: '/api/facilities/update',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHospitalProfileIndexRoute = ApiHospitalProfileIndexRouteImport.update({
+  id: '/api/hospital-profile/',
+  path: '/api/hospital-profile/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLocationsIndexRoute = ApiLocationsIndexRouteImport.update({
   id: '/api/locations/',
   path: '/api/locations/',
@@ -135,8 +165,13 @@ export interface FileRoutesByFullPath {
   '/api/encounters/referral-reject': typeof ApiEncountersReferralRejectRoute
   '/api/encounters/referral-revise': typeof ApiEncountersReferralReviseRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
+  '/api/facilities/delete': typeof ApiFacilitiesDeleteRoute
+  '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
+  '/api/facilities/update': typeof ApiFacilitiesUpdateRoute
   '/api/patients/$patientId': typeof ApiPatientsPatientIdRoute
   '/api/encounters/': typeof ApiEncountersIndexRoute
+  '/api/facilities/': typeof ApiFacilitiesIndexRoute
+  '/api/hospital-profile/': typeof ApiHospitalProfileIndexRoute
   '/api/locations/': typeof ApiLocationsIndexRoute
   '/api/patients/': typeof ApiPatientsIndexRoute
 }
@@ -154,8 +189,13 @@ export interface FileRoutesByTo {
   '/api/encounters/referral-reject': typeof ApiEncountersReferralRejectRoute
   '/api/encounters/referral-revise': typeof ApiEncountersReferralReviseRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
+  '/api/facilities/delete': typeof ApiFacilitiesDeleteRoute
+  '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
+  '/api/facilities/update': typeof ApiFacilitiesUpdateRoute
   '/api/patients/$patientId': typeof ApiPatientsPatientIdRoute
   '/api/encounters': typeof ApiEncountersIndexRoute
+  '/api/facilities': typeof ApiFacilitiesIndexRoute
+  '/api/hospital-profile': typeof ApiHospitalProfileIndexRoute
   '/api/locations': typeof ApiLocationsIndexRoute
   '/api/patients': typeof ApiPatientsIndexRoute
 }
@@ -174,8 +214,13 @@ export interface FileRoutesById {
   '/api/encounters/referral-reject': typeof ApiEncountersReferralRejectRoute
   '/api/encounters/referral-revise': typeof ApiEncountersReferralReviseRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
+  '/api/facilities/delete': typeof ApiFacilitiesDeleteRoute
+  '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
+  '/api/facilities/update': typeof ApiFacilitiesUpdateRoute
   '/api/patients/$patientId': typeof ApiPatientsPatientIdRoute
   '/api/encounters/': typeof ApiEncountersIndexRoute
+  '/api/facilities/': typeof ApiFacilitiesIndexRoute
+  '/api/hospital-profile/': typeof ApiHospitalProfileIndexRoute
   '/api/locations/': typeof ApiLocationsIndexRoute
   '/api/patients/': typeof ApiPatientsIndexRoute
 }
@@ -195,8 +240,13 @@ export interface FileRouteTypes {
     | '/api/encounters/referral-reject'
     | '/api/encounters/referral-revise'
     | '/api/encounters/revise-prescription'
+    | '/api/facilities/delete'
+    | '/api/facilities/doctors'
+    | '/api/facilities/update'
     | '/api/patients/$patientId'
     | '/api/encounters/'
+    | '/api/facilities/'
+    | '/api/hospital-profile/'
     | '/api/locations/'
     | '/api/patients/'
   fileRoutesByTo: FileRoutesByTo
@@ -214,8 +264,13 @@ export interface FileRouteTypes {
     | '/api/encounters/referral-reject'
     | '/api/encounters/referral-revise'
     | '/api/encounters/revise-prescription'
+    | '/api/facilities/delete'
+    | '/api/facilities/doctors'
+    | '/api/facilities/update'
     | '/api/patients/$patientId'
     | '/api/encounters'
+    | '/api/facilities'
+    | '/api/hospital-profile'
     | '/api/locations'
     | '/api/patients'
   id:
@@ -233,8 +288,13 @@ export interface FileRouteTypes {
     | '/api/encounters/referral-reject'
     | '/api/encounters/referral-revise'
     | '/api/encounters/revise-prescription'
+    | '/api/facilities/delete'
+    | '/api/facilities/doctors'
+    | '/api/facilities/update'
     | '/api/patients/$patientId'
     | '/api/encounters/'
+    | '/api/facilities/'
+    | '/api/hospital-profile/'
     | '/api/locations/'
     | '/api/patients/'
   fileRoutesById: FileRoutesById
@@ -253,8 +313,13 @@ export interface RootRouteChildren {
   ApiEncountersReferralRejectRoute: typeof ApiEncountersReferralRejectRoute
   ApiEncountersReferralReviseRoute: typeof ApiEncountersReferralReviseRoute
   ApiEncountersRevisePrescriptionRoute: typeof ApiEncountersRevisePrescriptionRoute
+  ApiFacilitiesDeleteRoute: typeof ApiFacilitiesDeleteRoute
+  ApiFacilitiesDoctorsRoute: typeof ApiFacilitiesDoctorsRoute
+  ApiFacilitiesUpdateRoute: typeof ApiFacilitiesUpdateRoute
   ApiPatientsPatientIdRoute: typeof ApiPatientsPatientIdRoute
   ApiEncountersIndexRoute: typeof ApiEncountersIndexRoute
+  ApiFacilitiesIndexRoute: typeof ApiFacilitiesIndexRoute
+  ApiHospitalProfileIndexRoute: typeof ApiHospitalProfileIndexRoute
   ApiLocationsIndexRoute: typeof ApiLocationsIndexRoute
   ApiPatientsIndexRoute: typeof ApiPatientsIndexRoute
 }
@@ -359,6 +424,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiEncountersRevisePrescriptionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/facilities/': {
+      id: '/api/facilities/'
+      path: '/api/facilities'
+      fullPath: '/api/facilities/'
+      preLoaderRoute: typeof ApiFacilitiesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/facilities/delete': {
+      id: '/api/facilities/delete'
+      path: '/api/facilities/delete'
+      fullPath: '/api/facilities/delete'
+      preLoaderRoute: typeof ApiFacilitiesDeleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/facilities/doctors': {
+      id: '/api/facilities/doctors'
+      path: '/api/facilities/doctors'
+      fullPath: '/api/facilities/doctors'
+      preLoaderRoute: typeof ApiFacilitiesDoctorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/facilities/update': {
+      id: '/api/facilities/update'
+      path: '/api/facilities/update'
+      fullPath: '/api/facilities/update'
+      preLoaderRoute: typeof ApiFacilitiesUpdateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/hospital-profile/': {
+      id: '/api/hospital-profile/'
+      path: '/api/hospital-profile'
+      fullPath: '/api/hospital-profile/'
+      preLoaderRoute: typeof ApiHospitalProfileIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/locations/': {
       id: '/api/locations/'
       path: '/api/locations'
@@ -397,8 +497,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEncountersReferralRejectRoute: ApiEncountersReferralRejectRoute,
   ApiEncountersReferralReviseRoute: ApiEncountersReferralReviseRoute,
   ApiEncountersRevisePrescriptionRoute: ApiEncountersRevisePrescriptionRoute,
+  ApiFacilitiesDeleteRoute: ApiFacilitiesDeleteRoute,
+  ApiFacilitiesDoctorsRoute: ApiFacilitiesDoctorsRoute,
+  ApiFacilitiesUpdateRoute: ApiFacilitiesUpdateRoute,
   ApiPatientsPatientIdRoute: ApiPatientsPatientIdRoute,
   ApiEncountersIndexRoute: ApiEncountersIndexRoute,
+  ApiFacilitiesIndexRoute: ApiFacilitiesIndexRoute,
+  ApiHospitalProfileIndexRoute: ApiHospitalProfileIndexRoute,
   ApiLocationsIndexRoute: ApiLocationsIndexRoute,
   ApiPatientsIndexRoute: ApiPatientsIndexRoute,
 }
