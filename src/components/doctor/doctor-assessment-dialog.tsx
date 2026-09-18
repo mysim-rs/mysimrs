@@ -94,6 +94,12 @@ export function DoctorAssessmentDialog({
   const [targetHospital, setTargetHospital] = useState(
     'RS B (Fasilitas Rujukan)',
   )
+  const [referralReason, setReferralReason] = useState('')
+  const [referralSchedule, setReferralSchedule] = useState(() => {
+    const d = new Date()
+    d.setDate(d.getDate() + 1)
+    return d.toISOString().slice(0, 10)
+  })
   const [ward, setWard] = useState('VIP 1')
   const [room, setRoom] = useState('Kamar 101')
   const [prescription, setPrescription] = useState(
@@ -440,10 +446,10 @@ export function DoctorAssessmentDialog({
           <div className="space-y-5">
             <DialogHeader>
               <DialogTitle className="text-xl font-bold text-slate-900">
-                Rujukan Internal
+                Rujukan Internal (Antar Poli RS)
               </DialogTitle>
               <DialogDescription>
-                Pilih poliklinik tujuan untuk konsultasi internal
+                Pilih poliklinik tujuan dan isi alasan perpindahan pasien
               </DialogDescription>
             </DialogHeader>
 
@@ -457,13 +463,26 @@ export function DoctorAssessmentDialog({
                     <SelectValue placeholder="Pilih Poliklinik" />
                   </SelectTrigger>
                   <SelectContent>
-                    {POLI_OPTIONS.map((opt) => (
+                    {POLI_OPTIONS.filter((opt) => opt.value !== encounter.locationIdentifier).map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div>
+                <Label className="text-sm font-semibold text-slate-800">
+                  Alasan Kenapa Dipindah *
+                </Label>
+                <Textarea
+                  value={referralReason}
+                  onChange={(e) => setReferralReason(e.target.value)}
+                  placeholder="Tuliskan alasan kenapa pasien dirujuk ke poli ini (misal: perlu evaluasi spesialis penyakit dalam terkait diabetes)..."
+                  rows={3}
+                  className="mt-1 bg-white text-sm"
+                />
               </div>
             </div>
 
@@ -477,11 +496,16 @@ export function DoctorAssessmentDialog({
               </Button>
               <Button
                 className="bg-teal-700 text-white hover:bg-teal-800"
-                onClick={() =>
+                onClick={() => {
+                  if (!referralReason.trim()) {
+                    toast.error('Silakan isi alasan perpindahan poli terlebih dahulu')
+                    return
+                  }
                   handleFinalSubmit('rujukan_internal', {
                     targetPoli,
+                    referralReason: referralReason.trim(),
                   })
-                }
+                }}
                 disabled={submitting}
               >
                 {submitting ? 'Menyimpan...' : 'Selesai'}
@@ -495,10 +519,10 @@ export function DoctorAssessmentDialog({
           <div className="space-y-5">
             <DialogHeader>
               <DialogTitle className="text-xl font-bold text-slate-900">
-                Rujukan Eksternal
+                Rujukan Eksternal (Antar Faskes / RS)
               </DialogTitle>
               <DialogDescription>
-                Pilih rumah sakit rujukan dan poliklinik tujuan
+                Pilih rumah sakit tujuan, poliklinik, jadwal, dan alasan rujukan
               </DialogDescription>
             </DialogHeader>
 
@@ -524,22 +548,49 @@ export function DoctorAssessmentDialog({
                 </Select>
               </div>
 
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <Label className="text-sm font-semibold text-slate-800">
+                    Pilih Poli Tujuan *
+                  </Label>
+                  <Select value={targetPoli} onValueChange={setTargetPoli}>
+                    <SelectTrigger className="mt-1 bg-white">
+                      <SelectValue placeholder="Pilih Poliklinik" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {POLI_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label className="text-sm font-semibold text-slate-800">
+                    Jadwal Rujukan *
+                  </Label>
+                  <Input
+                    type="date"
+                    value={referralSchedule}
+                    onChange={(e) => setReferralSchedule(e.target.value)}
+                    className="mt-1 bg-white"
+                  />
+                </div>
+              </div>
+
               <div>
                 <Label className="text-sm font-semibold text-slate-800">
-                  Pilih Poli Tujuan *
+                  Alasan Rujukan *
                 </Label>
-                <Select value={targetPoli} onValueChange={setTargetPoli}>
-                  <SelectTrigger className="mt-1 bg-white">
-                    <SelectValue placeholder="Pilih Poliklinik" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {POLI_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Textarea
+                  value={referralReason}
+                  onChange={(e) => setReferralReason(e.target.value)}
+                  placeholder="Tuliskan indikasi dan alasan rujukan eksternal ke faskes tujuan..."
+                  rows={3}
+                  className="mt-1 bg-white text-sm"
+                />
               </div>
             </div>
 
@@ -553,12 +604,18 @@ export function DoctorAssessmentDialog({
               </Button>
               <Button
                 className="bg-teal-700 text-white hover:bg-teal-800"
-                onClick={() =>
+                onClick={() => {
+                  if (!referralReason.trim()) {
+                    toast.error('Silakan isi alasan rujukan eksternal terlebih dahulu')
+                    return
+                  }
                   handleFinalSubmit('rujukan_eksternal', {
                     targetHospital,
                     targetPoli,
+                    schedule: referralSchedule,
+                    referralReason: referralReason.trim(),
                   })
-                }
+                }}
                 disabled={submitting}
               >
                 {submitting ? 'Menyimpan...' : 'Selesai'}

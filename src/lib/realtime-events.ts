@@ -8,6 +8,9 @@ export type QueueEvent = {
     | 'PRESCRIPTION_REVISED'
     | 'PHARMACY_PREPARED'
     | 'PHARMACY_COMPLETED'
+    | 'REFERRAL_CREATED'
+    | 'REFERRAL_ACCEPTED'
+    | 'REFERRAL_REJECTED'
   encounterId?: string
   patientName?: string
   message?: string

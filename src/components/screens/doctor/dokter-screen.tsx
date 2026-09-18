@@ -2,12 +2,16 @@ import { useEffect, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
+  Building2,
   CheckCircle2,
   Clock,
   LogOut,
   RefreshCw,
+  Send,
   Stethoscope,
   UserCheck,
+  XCircle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -32,6 +36,7 @@ import {
 } from '#/components/ui/select'
 import { PatientDetailScreen } from '#/components/doctor/patient-detail-screen'
 import { DoctorPrescriptionIssueDialog } from '#/components/doctor/doctor-prescription-issue-dialog'
+import { DoctorReferralReviseDialog } from '#/components/doctor/doctor-referral-revise-dialog'
 import { broadcastQueueUpdate, subscribeToQueueUpdates } from '#/lib/realtime-events'
 import { authClient, signOut } from '#/lib/auth-client'
 import { calculateAge } from '#/lib/utils'
@@ -68,6 +73,9 @@ export function DokterScreen() {
   const [selectedIssueEncounter, setSelectedIssueEncounter] =
     useState<EncounterItem | null>(null)
   const [issueDialogOpen, setIssueDialogOpen] = useState(false)
+  const [selectedRejectedReferral, setSelectedRejectedReferral] =
+    useState<EncounterItem | null>(null)
+  const [referralReviseDialogOpen, setReferralReviseDialogOpen] = useState(false)
 
   // Sync selectedPoli when user session resolves
   useEffect(() => {
@@ -104,9 +112,9 @@ export function DokterScreen() {
     }
   }, [currentPoliIdentifier])
 
-  // 2. Real-time updates via BroadcastChannel, window focus, and background polling (every 3s)
+  // 2. Real-time updates via BroadcastChannel, window focus, and background polling (every 2s)
   useEffect(() => {
-    // Instant cross-tab sync when someone registers, pharmacy reports issue, or updates a queue
+    // Instant cross-tab sync when someone registers, pharmacy reports issue, referral decision occurs
     const unsubscribe = subscribeToQueueUpdates((event) => {
       loadData(true)
       if (event?.type === 'PHARMACY_ISSUE') {
@@ -118,15 +126,24 @@ export function DokterScreen() {
         toast.success(
           `Penyerahan obat untuk pasien ${event.patientName || ''} telah selesai!`,
         )
+      } else if (event?.type === 'REFERRAL_REJECTED') {
+        toast.error(
+          `❌ Permintaan rujukan pasien ${event.patientName || ''} DITOLAK oleh RS B: ${event.message || ''}`,
+          { duration: 9000 },
+        )
+      } else if (event?.type === 'REFERRAL_ACCEPTED') {
+        toast.success(
+          `✓ Permintaan rujukan pasien ${event.patientName || ''} telah DITERIMA oleh RS B!`,
+        )
       }
     })
 
-    // Poll every 3 seconds if tab is visible
+    // Poll every 2 seconds if tab is visible
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         loadData(true)
       }
-    }, 3000)
+    }, 2000)
 
     // Revalidate on window focus
     const handleFocus = () => loadData(true)
@@ -284,8 +301,16 @@ export function DokterScreen() {
                   <tbody className="divide-y divide-slate-100">
                     {encountersList.map((encounter) => {
                       const hasPharmacyIssue = encounter.pharmacyStatus === 'issue'
+                      const isInternalReferral = encounter.actionType === 'rujukan_internal'
+                      const isExternalReferral = encounter.actionType === 'rujukan_eksternal'
+                      const isReferralRejected = isExternalReferral && encounter.referralStatus === 'rejected'
+                      const isReferralPending = isExternalReferral && encounter.referralStatus === 'pending'
+                      const isReferralAccepted = isExternalReferral && encounter.referralStatus === 'accepted'
+
                       const isFinished =
-                        encounter.status === 'finished' && !hasPharmacyIssue
+                        (encounter.status === 'finished' || isInternalReferral || isReferralAccepted) &&
+                        !hasPharmacyIssue &&
+                        !isReferralRejected
 
                       return (
                         <tr
@@ -293,9 +318,15 @@ export function DokterScreen() {
                           className={`transition-colors ${
                             hasPharmacyIssue
                               ? 'bg-amber-100/80 border-l-4 border-amber-500 font-medium'
-                              : isFinished
-                                ? 'hover:bg-slate-50/60'
-                                : 'hover:bg-slate-50/80'
+                              : isReferralRejected
+                                ? 'bg-rose-100/80 border-l-4 border-rose-500 font-medium'
+                                : isReferralPending
+                                  ? 'bg-sky-50/60'
+                                  : isInternalReferral
+                                    ? 'bg-cyan-50/50'
+                                    : isFinished
+                                      ? 'hover:bg-slate-50/60'
+                                      : 'hover:bg-slate-50/80'
                           }`}
                         >
                           <td className="px-6 py-4 font-bold text-teal-800 text-base">
@@ -307,6 +338,11 @@ export function DokterScreen() {
                               {hasPharmacyIssue && (
                                 <Badge className="bg-amber-200 text-amber-900 border-amber-400 font-bold text-[10px] px-1.5 py-0">
                                   Resep Bermasalah
+                                </Badge>
+                              )}
+                              {isReferralRejected && (
+                                <Badge className="bg-rose-200 text-rose-900 border-rose-400 font-bold text-[10px] px-1.5 py-0">
+                                  Rujukan Ditolak
                                 </Badge>
                               )}
                             </div>
@@ -329,6 +365,26 @@ export function DokterScreen() {
                               <Badge className="bg-amber-200 text-amber-950 border-amber-400 font-bold gap-1">
                                 <AlertTriangle className="size-3 text-amber-700" />
                                 Resep Bermasalah
+                              </Badge>
+                            ) : isInternalReferral ? (
+                              <Badge className="bg-cyan-100 text-cyan-900 border-cyan-300 font-bold gap-1">
+                                <ArrowRight className="size-3" />
+                                Pindah ke Poli {encounter.referralTargetLocationName || encounter.referralTargetLocation}
+                              </Badge>
+                            ) : isReferralRejected ? (
+                              <Badge className="bg-rose-100 text-rose-950 border-rose-400 font-bold gap-1" title={encounter.referralRejectionReason || ''}>
+                                <XCircle className="size-3 text-rose-700" />
+                                Rujukan Ditolak RS B
+                              </Badge>
+                            ) : isReferralPending ? (
+                              <Badge className="bg-sky-100 text-sky-900 border-sky-300 font-bold gap-1">
+                                <Clock className="size-3" />
+                                Rujukan Menunggu RS B
+                              </Badge>
+                            ) : isReferralAccepted ? (
+                              <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300 font-bold gap-1">
+                                <CheckCircle2 className="size-3" />
+                                Rujukan Diterima RS B
                               </Badge>
                             ) : encounter.status === 'arrived' ? (
                               <Badge className="bg-amber-50 text-amber-700 border-amber-200">
@@ -358,6 +414,36 @@ export function DokterScreen() {
                               >
                                 <AlertTriangle className="mr-1.5 size-4" />
                                 Lihat Detail / Edit Resep
+                              </Button>
+                            ) : isReferralRejected ? (
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedRejectedReferral(encounter)
+                                  setReferralReviseDialogOpen(true)
+                                }}
+                                className="rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold shadow-xs border border-rose-700 gap-1"
+                              >
+                                <Send className="size-3.5" />
+                                Ubah / Pindah Rujukan
+                              </Button>
+                            ) : isInternalReferral ? (
+                              <Button
+                                size="sm"
+                                disabled
+                                variant="outline"
+                                className="rounded-lg bg-cyan-50 font-semibold text-cyan-900 border-cyan-200 opacity-90 cursor-not-allowed"
+                              >
+                                Pindah Poli
+                              </Button>
+                            ) : isReferralPending ? (
+                              <Button
+                                size="sm"
+                                disabled
+                                variant="outline"
+                                className="rounded-lg bg-sky-50 font-semibold text-sky-800 border-sky-200 opacity-90 cursor-not-allowed"
+                              >
+                                Menunggu RS B
                               </Button>
                             ) : isFinished ? (
                               <Button
@@ -396,6 +482,14 @@ export function DokterScreen() {
         open={issueDialogOpen}
         onOpenChange={setIssueDialogOpen}
         encounter={selectedIssueEncounter}
+        onSuccess={() => loadData(true)}
+      />
+
+      {/* Doctor Referral Revision / Re-route Dialog */}
+      <DoctorReferralReviseDialog
+        open={referralReviseDialogOpen}
+        onOpenChange={setReferralReviseDialogOpen}
+        encounter={selectedRejectedReferral}
         onSuccess={() => loadData(true)}
       />
     </div>

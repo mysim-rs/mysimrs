@@ -43,6 +43,18 @@ export type EncounterItem = {
   pharmacyIssueAt?: string | null
   pharmacyPreparedAt?: string | null
   pharmacyDispensedAt?: string | null
+  // Referral fields
+  referralType?: 'internal' | 'eksternal' | null
+  referralStatus?: 'pending' | 'accepted' | 'rejected' | null
+  referralTargetHospital?: string | null
+  referralTargetLocation?: string | null
+  referralTargetLocationName?: string | null
+  referralSchedule?: string | null
+  referralReason?: string | null
+  referralRejectionReason?: string | null
+  referralProcessedAt?: string | null
+  referralProcessedBy?: string | null
+  referralAcceptedEncounterId?: string | null
   periodStart: string
   periodEnd: string | null
   satusehatLastSyncedAt?: string | null
@@ -94,6 +106,8 @@ export async function fetchEncounters(params?: {
   patientId?: string
   pharmacyQueue?: boolean
   pharmacyStatus?: string
+  incomingReferrals?: boolean
+  referralStatus?: string
 }) {
   const res = await axios.get<{ data: EncounterItem[] }>('/api/encounters', {
     params,
@@ -166,6 +180,53 @@ export async function completePharmacyDispense(encounterId: string) {
   const res = await axios.post<{ data: EncounterItem }>(
     '/api/encounters/pharmacy-dispense',
     { encounterId },
+  )
+  return res.data.data
+}
+
+export async function acceptReferral(
+  encounterId: string,
+  confirmedSchedule?: string,
+) {
+  const res = await axios.post<{
+    data: { originalEncounter: EncounterItem; newEncounter: EncounterItem }
+  }>('/api/encounters/referral-accept', {
+    encounterId,
+    confirmedSchedule,
+  })
+  return res.data.data
+}
+
+export async function rejectReferral(
+  encounterId: string,
+  rejectionReason: string,
+) {
+  const res = await axios.post<{ data: EncounterItem }>(
+    '/api/encounters/referral-reject',
+    {
+      encounterId,
+      rejectionReason,
+    },
+  )
+  return res.data.data
+}
+
+export async function reviseReferral(
+  encounterId: string,
+  data: {
+    targetHospital?: string
+    targetPoli?: string
+    schedule?: string
+    referralReason?: string
+    actionType?: string
+  },
+) {
+  const res = await axios.post<{ data: EncounterItem }>(
+    '/api/encounters/referral-revise',
+    {
+      encounterId,
+      ...data,
+    },
   )
   return res.data.data
 }

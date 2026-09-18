@@ -70,9 +70,25 @@ export async function listEncounters(
     patientId?: string
     pharmacyQueue?: boolean
     pharmacyStatus?: string
+    incomingReferrals?: boolean
+    referralStatus?: string
   } = {},
 ) {
-  const conditions = [eq(encounters.satusehatOrganization, organization)]
+  const conditions = []
+
+  // If filtering for incoming referrals (e.g., in RS B Administrasi Rujukan screen)
+  if (filters.incomingReferrals) {
+    conditions.push(
+      eq(encounters.referralType, 'eksternal'),
+      or(
+        eq(encounters.referralTargetHospital, organization),
+        sql`${encounters.referralTargetHospital} ILIKE '%RS B%'`,
+        sql`${encounters.referralTargetHospital} = 'B'`,
+      ),
+    )
+  } else {
+    conditions.push(eq(encounters.satusehatOrganization, organization))
+  }
 
   // Filter for pharmacy queue: has prescription / actionType = 'resep_obat'
   if (filters.pharmacyQueue) {
@@ -88,8 +104,12 @@ export async function listEncounters(
     conditions.push(eq(encounters.pharmacyStatus, filters.pharmacyStatus))
   }
 
+  if (filters.referralStatus && filters.referralStatus !== 'ALL') {
+    conditions.push(eq(encounters.referralStatus, filters.referralStatus))
+  }
+
   // Automatically filter out finished encounters older than 24 hours (unless specifically queried)
-  if (!filters.patientId && !filters.status) {
+  if (!filters.patientId && !filters.status && !filters.incomingReferrals) {
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
     conditions.push(
       or(
@@ -162,6 +182,18 @@ export async function listEncounters(
       pharmacyIssueAt: encounters.pharmacyIssueAt,
       pharmacyPreparedAt: encounters.pharmacyPreparedAt,
       pharmacyDispensedAt: encounters.pharmacyDispensedAt,
+      // Referral fields
+      referralType: encounters.referralType,
+      referralStatus: encounters.referralStatus,
+      referralTargetHospital: encounters.referralTargetHospital,
+      referralTargetLocation: encounters.referralTargetLocation,
+      referralTargetLocationName: encounters.referralTargetLocationName,
+      referralSchedule: encounters.referralSchedule,
+      referralReason: encounters.referralReason,
+      referralRejectionReason: encounters.referralRejectionReason,
+      referralProcessedAt: encounters.referralProcessedAt,
+      referralProcessedBy: encounters.referralProcessedBy,
+      referralAcceptedEncounterId: encounters.referralAcceptedEncounterId,
       createdAt: encounters.createdAt,
       updatedAt: encounters.updatedAt,
       // Patient Demographics
@@ -1067,9 +1099,65 @@ export async function submitDoctorAssessment(
     createdInpatientEncounter = savedRanap
   }
 
+  // 2b. If Action is Rujukan Internal, create Encounter in Target Poli in the same RS
+  let internalAcceptedEncounterId: string | null = null
+  if (payload.actionType === 'rujukan_internal') {
+    const targetPoli = String(payload.actionDetails?.targetPoli || 'POLI-PENYAKIT-DALAM')
+    const targetPoliConfig = getPoliklinikByIdentifier(targetPoli)
+    const targetPoliName = targetPoliConfig?.name || targetPoli
+    const reason = String(payload.actionDetails?.referralReason || 'Pindah poli konsultasi')
+    const nextQueue = await generateQueueNumber(organization, targetPoli)
+
+    const [internalEncounter] = await db
+      .insert(encounters)
+      .values({
+        satusehatOrganization: organization,
+        patientId: patient.id,
+        patientSatusehatId: patient.satusehatId,
+        patientName: patient.nameText,
+        patientNik: patient.nik,
+        queueNumber: nextQueue,
+        locationId: targetPoliConfig?.id || encounter.locationId,
+        locationName: targetPoliName,
+        locationIdentifier: targetPoli,
+        status: 'arrived',
+        complaint: `Pindah dari ${encounter.locationName}: ${reason}`,
+        periodStart: new Date(),
+        actionType: 'none',
+        satusehatConditionId,
+        satusehatServiceRequestId,
+      })
+      .returning()
+
+    internalAcceptedEncounterId = internalEncounter.id
+  }
+
   const prescriptionText =
     payload.actionType === 'resep_obat' && payload.actionDetails?.prescription
       ? String(payload.actionDetails.prescription)
+      : null
+
+  // Referral details extraction
+  const isInternal = payload.actionType === 'rujukan_internal'
+  const isExternal = payload.actionType === 'rujukan_eksternal'
+  const targetHospital = isExternal
+    ? String(payload.actionDetails?.targetHospital || 'B').includes('B')
+      ? 'B'
+      : String(payload.actionDetails?.targetHospital || 'B')
+    : null
+  const targetPoli =
+    isInternal || isExternal
+      ? String(payload.actionDetails?.targetPoli || 'POLI-PENYAKIT-DALAM')
+      : null
+  const targetPoliName = targetPoli
+    ? getPoliklinikByIdentifier(targetPoli)?.name || targetPoli
+    : null
+  const referralSchedule = isExternal
+    ? String(payload.actionDetails?.schedule || new Date().toISOString().slice(0, 10))
+    : null
+  const referralReason =
+    isInternal || isExternal
+      ? String(payload.actionDetails?.referralReason || '')
       : null
 
   // 3. Update the Current Outpatient Encounter to Finished + Save Assessment
@@ -1084,6 +1172,16 @@ export async function submitDoctorAssessment(
       prescription: prescriptionText,
       pharmacyStatus: prescriptionText ? 'pending' : null,
       pharmacyIssueMessage: null,
+      // Referral columns
+      referralType: isInternal ? 'internal' : isExternal ? 'eksternal' : null,
+      referralStatus: isInternal ? 'accepted' : isExternal ? 'pending' : null,
+      referralTargetHospital: targetHospital,
+      referralTargetLocation: targetPoli,
+      referralTargetLocationName: targetPoliName,
+      referralSchedule,
+      referralReason,
+      referralRejectionReason: null,
+      referralAcceptedEncounterId: internalAcceptedEncounterId,
       satusehatObservationIds: obsIds.length > 0 ? obsIds : null,
       satusehatConditionId,
       satusehatMedicationRequestId,
@@ -1110,12 +1208,269 @@ export async function submitDoctorAssessment(
     encounterId: updatedEncounter.id,
     actionType: payload.actionType,
     inpatientCreated: Boolean(createdInpatientEncounter),
+    internalReferralCreated: Boolean(internalAcceptedEncounterId),
   })
 
   return {
     encounter: updatedEncounter,
     inpatientEncounter: createdInpatientEncounter,
   }
+}
+
+export async function acceptIncomingReferral(
+  organization: SatusehatOrganization,
+  encounterId: string,
+  confirmedSchedule?: string,
+) {
+  const [encounter] = await db
+    .select()
+    .from(encounters)
+    .where(eq(encounters.id, encounterId))
+
+  if (!encounter) {
+    throw new Error('Permintaan rujukan tidak ditemukan')
+  }
+
+  if (encounter.referralType !== 'eksternal') {
+    throw new Error('Bukan merupakan rujukan eksternal')
+  }
+
+  // 1. Find patient in database
+  const [existingPatient] = await db
+    .select()
+    .from(patients)
+    .where(
+      or(
+        eq(patients.id, encounter.patientId),
+        encounter.patientNik ? eq(patients.nik, encounter.patientNik) : sql`false`,
+        encounter.patientSatusehatId
+          ? eq(patients.satusehatId, encounter.patientSatusehatId)
+          : sql`false`,
+      ),
+    )
+
+  const patientIdForNewEncounter = existingPatient?.id || encounter.patientId
+  const patientSatusehatId = existingPatient?.satusehatId || encounter.patientSatusehatId
+  const patientNameText = existingPatient?.nameText || encounter.patientName
+  const targetPoli = encounter.referralTargetLocation || 'POLI-PENYAKIT-DALAM'
+  const targetPoliConfig = getPoliklinikByIdentifier(targetPoli)
+  const targetPoliName = targetPoliConfig?.name || encounter.referralTargetLocationName || 'Poliklinik Penyakit Dalam'
+  const nextQueue = await generateQueueNumber(organization, targetPoli)
+  const targetCredentials = getSatusehatCredentials(organization)
+  let satusehatEncounterIdInTarget: string | null = null
+
+  // 2. Register SATUSEHAT Encounter in RS B
+  if (patientSatusehatId) {
+    try {
+      const nowIso = new Date().toISOString()
+      const targetEncounterPayload = {
+        resourceType: 'Encounter',
+        status: 'arrived',
+        class: {
+          system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
+          code: 'AMB',
+          display: 'ambulatory',
+        },
+        subject: {
+          reference: `Patient/${patientSatusehatId}`,
+          display: patientNameText,
+        },
+        period: {
+          start: confirmedSchedule ? new Date(confirmedSchedule).toISOString() : nowIso,
+        },
+        statusHistory: [
+          {
+            status: 'arrived',
+            period: {
+              start: nowIso,
+            },
+          },
+        ],
+        location: [
+          {
+            location: {
+              reference: `Location/${targetPoliConfig?.id || targetPoli}`,
+              display: targetPoliName,
+            },
+          },
+        ],
+        serviceProvider: {
+          reference: `Organization/${targetCredentials.organizationId}`,
+        },
+        identifier: [
+          {
+            system: `http://sys-ids.kemkes.go.id/encounter/${targetCredentials.organizationId}`,
+            value: `${targetPoli}-${nextQueue}`,
+          },
+        ],
+        ...(encounter.satusehatServiceRequestId
+          ? {
+              basedOn: [
+                {
+                  reference: `ServiceRequest/${encounter.satusehatServiceRequestId}`,
+                },
+              ],
+            }
+          : {}),
+        reasonCode: [
+          {
+            text: `Rujukan dari RS A: ${encounter.referralReason || 'Pemeriksaan lanjut'}`,
+          },
+        ],
+      }
+
+      const ssRes = await createSatusehatEncounter(organization, targetEncounterPayload)
+      if (ssRes.body.id && typeof ssRes.body.id === 'string') {
+        satusehatEncounterIdInTarget = ssRes.body.id
+      }
+    } catch (ssErr) {
+      logger.warn('referral_accept.satusehat_sync_warning', {
+        encounterId,
+        error: ssErr instanceof Error ? ssErr.message : String(ssErr),
+      })
+    }
+  }
+
+  // 3. Create active queue Encounter in RS B
+  const [newTargetEncounter] = await db
+    .insert(encounters)
+    .values({
+      satusehatOrganization: organization,
+      satusehatId: satusehatEncounterIdInTarget,
+      patientId: patientIdForNewEncounter,
+      patientSatusehatId: encounter.patientSatusehatId,
+      patientName: encounter.patientName,
+      patientNik: encounter.patientNik,
+      queueNumber: nextQueue,
+      locationId: targetPoliConfig?.id || targetPoli,
+      locationName: targetPoliName,
+      locationIdentifier: targetPoli,
+      status: 'arrived',
+      complaint: `Rujukan dari RS A (${encounter.locationName}): ${encounter.referralReason || ''}`,
+      periodStart: confirmedSchedule ? new Date(confirmedSchedule) : new Date(),
+      actionType: 'none',
+      satusehatServiceRequestId: encounter.satusehatServiceRequestId,
+    })
+    .returning()
+
+  // 4. Mark referral as accepted on source encounter
+  const [updatedOriginal] = await db
+    .update(encounters)
+    .set({
+      referralStatus: 'accepted',
+      referralProcessedAt: new Date(),
+      referralProcessedBy: `Administrasi ${organization === 'B' ? 'RS B' : organization}`,
+      referralAcceptedEncounterId: newTargetEncounter.id,
+      updatedAt: new Date(),
+    })
+    .where(eq(encounters.id, encounterId))
+    .returning()
+
+  logger.success('referral.accepted', {
+    sourceEncounterId: encounterId,
+    newEncounterId: newTargetEncounter.id,
+    targetPoli,
+    queueNumber: nextQueue,
+  })
+
+  return {
+    originalEncounter: updatedOriginal,
+    newEncounter: newTargetEncounter,
+  }
+}
+
+export async function rejectIncomingReferral(
+  organization: SatusehatOrganization,
+  encounterId: string,
+  rejectionReason: string,
+) {
+  const [encounter] = await db
+    .select()
+    .from(encounters)
+    .where(eq(encounters.id, encounterId))
+
+  if (!encounter) {
+    throw new Error('Permintaan rujukan tidak ditemukan')
+  }
+
+  const [updated] = await db
+    .update(encounters)
+    .set({
+      referralStatus: 'rejected',
+      referralRejectionReason: rejectionReason,
+      referralProcessedAt: new Date(),
+      referralProcessedBy: `Administrasi ${organization === 'B' ? 'RS B' : organization}`,
+      updatedAt: new Date(),
+    })
+    .where(eq(encounters.id, encounterId))
+    .returning()
+
+  logger.warn('referral.rejected', {
+    encounterId,
+    patientName: encounter.patientName,
+    rejectionReason,
+  })
+
+  return updated
+}
+
+export async function reviseDoctorReferral(
+  organization: SatusehatOrganization,
+  encounterId: string,
+  revision: {
+    targetHospital?: string
+    targetPoli?: string
+    schedule?: string
+    referralReason?: string
+    actionType?: string
+  },
+) {
+  const [encounter] = await db
+    .select()
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.id, encounterId),
+        eq(encounters.satusehatOrganization, organization),
+      ),
+    )
+
+  if (!encounter) {
+    throw new Error('Encounter tidak ditemukan di organisasi ini')
+  }
+
+  const targetPoli = revision.targetPoli || encounter.referralTargetLocation || 'POLI-PENYAKIT-DALAM'
+  const targetPoliConfig = getPoliklinikByIdentifier(targetPoli)
+  const targetPoliName = targetPoliConfig?.name || targetPoli
+  const targetHospital = (revision.targetHospital || 'B').includes('B') ? 'B' : revision.targetHospital || 'B'
+
+  const [updated] = await db
+    .update(encounters)
+    .set({
+      actionType: revision.actionType || 'rujukan_eksternal',
+      referralType: 'eksternal',
+      referralStatus: 'pending',
+      referralTargetHospital: targetHospital,
+      referralTargetLocation: targetPoli,
+      referralTargetLocationName: targetPoliName,
+      referralSchedule: revision.schedule || encounter.referralSchedule,
+      referralReason: revision.referralReason || encounter.referralReason,
+      referralRejectionReason: null,
+      referralProcessedAt: null,
+      referralProcessedBy: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(encounters.id, encounterId))
+    .returning()
+
+  logger.success('referral.revised', {
+    encounterId,
+    patientName: encounter.patientName,
+    targetHospital,
+    targetPoli,
+  })
+
+  return updated
 }
 
 export async function dischargeInpatient(

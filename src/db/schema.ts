@@ -220,6 +220,18 @@ export const encounters = pgTable(
     pharmacyIssueAt: timestamp('pharmacy_issue_at', { withTimezone: true }),
     pharmacyPreparedAt: timestamp('pharmacy_prepared_at', { withTimezone: true }),
     pharmacyDispensedAt: timestamp('pharmacy_dispensed_at', { withTimezone: true }),
+    // Referral (Rujukan Internal & Eksternal) Columns
+    referralType: text('referral_type'), // 'internal' | 'eksternal'
+    referralStatus: text('referral_status'), // 'pending' | 'accepted' | 'rejected'
+    referralTargetHospital: text('referral_target_hospital'),
+    referralTargetLocation: text('referral_target_location'),
+    referralTargetLocationName: text('referral_target_location_name'),
+    referralSchedule: text('referral_schedule'),
+    referralReason: text('referral_reason'),
+    referralRejectionReason: text('referral_rejection_reason'),
+    referralProcessedAt: timestamp('referral_processed_at', { withTimezone: true }),
+    referralProcessedBy: text('referral_processed_by'),
+    referralAcceptedEncounterId: uuid('referral_accepted_encounter_id'),
     meta: jsonb().$type<FhirObject>(),
     identifier: jsonb().$type<FhirObject[]>(),
     satusehatLastSyncedAt: timestamp('satusehat_last_synced_at', {
@@ -241,6 +253,10 @@ export const encounters = pgTable(
     index('encounters_patient_id_idx').on(table.patientId),
     index('encounters_created_at_idx').on(table.createdAt),
     index('encounters_type_ward_idx').on(table.encounterType, table.ward),
+    index('encounters_referral_idx').on(
+      table.referralTargetHospital,
+      table.referralStatus,
+    ),
   ],
 )
 
