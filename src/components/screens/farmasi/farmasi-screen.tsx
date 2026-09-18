@@ -212,7 +212,12 @@ export function FarmasiScreen() {
                         >
                           {/* Column: Antrian */}
                           <td className="px-6 py-4 font-mono font-extrabold text-slate-900 text-lg">
-                            {encounter.queueNumber}
+                            <span className="tracking-tight">
+                              {encounter.pharmacyQueueNumber ||
+                                (encounter.encounterType === 'inpatient'
+                                  ? `${encounter.queueNumber}-R`
+                                  : encounter.queueNumber)}
+                            </span>
                           </td>
 
                           {/* Column: Nama (Matching Sketch 'Nopal') */}

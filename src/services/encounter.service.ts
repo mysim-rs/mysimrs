@@ -177,6 +177,7 @@ export async function listEncounters(
       satusehatServiceRequestId: encounters.satusehatServiceRequestId,
       // Pharmacy fields
       prescription: encounters.prescription,
+      pharmacyQueueNumber: encounters.pharmacyQueueNumber,
       pharmacyStatus: encounters.pharmacyStatus,
       pharmacyIssueMessage: encounters.pharmacyIssueMessage,
       pharmacyIssueAt: encounters.pharmacyIssueAt,
@@ -205,7 +206,12 @@ export async function listEncounters(
     .from(encounters)
     .leftJoin(patients, eq(encounters.patientId, patients.id))
     .where(and(...conditions))
-    .orderBy(asc(encounters.queueNumber), desc(encounters.createdAt))
+    .orderBy(
+      filters.pharmacyQueue
+        ? asc(encounters.pharmacyQueueNumber)
+        : asc(encounters.queueNumber),
+      desc(encounters.createdAt),
+    )
 }
 
 export async function getPatientEncountersHistory(
@@ -243,6 +249,7 @@ export async function getPatientEncountersHistory(
       satusehatMedicationRequestId: encounters.satusehatMedicationRequestId,
       satusehatServiceRequestId: encounters.satusehatServiceRequestId,
       prescription: encounters.prescription,
+      pharmacyQueueNumber: encounters.pharmacyQueueNumber,
       pharmacyStatus: encounters.pharmacyStatus,
       pharmacyIssueMessage: encounters.pharmacyIssueMessage,
       pharmacyIssueAt: encounters.pharmacyIssueAt,
@@ -287,6 +294,32 @@ export async function generateQueueNumber(
 
   const count = Number(countResult[0]?.count ?? 0) + 1
   return String(count).padStart(3, '0')
+}
+
+export async function generatePharmacyQueueNumber(
+  organization: SatusehatOrganization,
+  isRanap = false,
+): Promise<string> {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  const countResult = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.satusehatOrganization, organization),
+        isNotNull(encounters.pharmacyQueueNumber),
+        sql`${encounters.createdAt} >= ${today}`,
+        isRanap
+          ? sql`${encounters.pharmacyQueueNumber} LIKE '%-R'`
+          : sql`${encounters.pharmacyQueueNumber} NOT LIKE '%-R'`,
+      ),
+    )
+
+  const count = Number(countResult[0]?.count ?? 0) + 1
+  const padded = String(count).padStart(3, '0')
+  return isRanap ? `${padded}-R` : padded
 }
 
 export async function createEncounter(
@@ -1069,6 +1102,14 @@ export async function submitDoctorAssessment(
       }
     }
 
+    const ranapPrescription = payload.actionDetails?.prescription
+      ? String(payload.actionDetails.prescription)
+      : null
+    let ranapPharmacyQueue: string | null = null
+    if (ranapPrescription) {
+      ranapPharmacyQueue = await generatePharmacyQueueNumber(organization, true)
+    }
+
     const [savedRanap] = await db
       .insert(encounters)
       .values({
@@ -1093,6 +1134,9 @@ export async function submitDoctorAssessment(
         periodStart: new Date(),
         actionType: 'rawat_inap',
         actionDetails: payload.actionDetails ?? null,
+        prescription: ranapPrescription,
+        pharmacyQueueNumber: ranapPharmacyQueue,
+        pharmacyStatus: ranapPrescription ? 'pending' : null,
       })
       .returning()
 
@@ -1137,6 +1181,17 @@ export async function submitDoctorAssessment(
       ? String(payload.actionDetails.prescription)
       : null
 
+  let pharmacyQueueNumber: string | null = encounter.pharmacyQueueNumber || null
+  if (prescriptionText && !pharmacyQueueNumber) {
+    const isRanap =
+      encounter.encounterType === 'inpatient' ||
+      payload.actionType === 'rawat_inap'
+    pharmacyQueueNumber = await generatePharmacyQueueNumber(
+      organization,
+      isRanap,
+    )
+  }
+
   // Referral details extraction
   const isInternal = payload.actionType === 'rujukan_internal'
   const isExternal = payload.actionType === 'rujukan_eksternal'
@@ -1170,6 +1225,7 @@ export async function submitDoctorAssessment(
       actionType: payload.actionType,
       actionDetails: payload.actionDetails ?? null,
       prescription: prescriptionText,
+      pharmacyQueueNumber: prescriptionText ? pharmacyQueueNumber : null,
       pharmacyStatus: prescriptionText ? 'pending' : null,
       pharmacyIssueMessage: null,
       // Referral columns
@@ -1794,10 +1850,22 @@ export async function reviseDoctorPrescription(
   }
 
   const existingDetails = (encounter.actionDetails as Record<string, unknown>) || {}
+  let pharmacyQueueNumber = encounter.pharmacyQueueNumber
+  if (!pharmacyQueueNumber) {
+    const isRanap =
+      encounter.encounterType === 'inpatient' ||
+      encounter.actionType === 'rawat_inap'
+    pharmacyQueueNumber = await generatePharmacyQueueNumber(
+      organization,
+      isRanap,
+    )
+  }
+
   const [updated] = await db
     .update(encounters)
     .set({
       prescription: revisedPrescription,
+      pharmacyQueueNumber,
       pharmacyStatus: 'revised',
       pharmacyIssueMessage: null,
       actionDetails: {

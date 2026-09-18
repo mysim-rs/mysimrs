@@ -94,7 +94,7 @@ export function DoctorPrescriptionIssueDialog({
                     Konfirmasi Masalah Resep Obat dari Farmasi
                   </DialogTitle>
                   <DialogDescription className="text-xs text-slate-500">
-                    Pasien: <strong className="text-slate-800">{encounter.patientName}</strong> • No. Antrian {encounter.queueNumber}
+                    Pasien: <strong className="text-slate-800">{encounter.patientName}</strong> • No. Antrian {encounter.pharmacyQueueNumber || encounter.queueNumber}
                   </DialogDescription>
                 </div>
               </div>

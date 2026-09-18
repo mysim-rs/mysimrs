@@ -38,6 +38,7 @@ export type EncounterItem = {
   satusehatServiceRequestId?: string | null
   // Pharmacy fields
   prescription?: string | null
+  pharmacyQueueNumber?: string | null
   pharmacyStatus?: 'pending' | 'issue' | 'revised' | 'prepared' | 'completed' | null
   pharmacyIssueMessage?: string | null
   pharmacyIssueAt?: string | null

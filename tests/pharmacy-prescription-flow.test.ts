@@ -55,6 +55,8 @@ describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
     expect(doctorExam.encounter.status).toBe('finished')
     expect(doctorExam.encounter.prescription).toContain('Amoxicillin')
     expect(doctorExam.encounter.pharmacyStatus).toBe('pending')
+    expect(doctorExam.encounter.pharmacyQueueNumber).toBeDefined()
+    expect(doctorExam.encounter.pharmacyQueueNumber).not.toContain('-R')
 
     // 4. Pharmacist sees prescription in pharmacy queue
     const pharmacyQueue = await listEncounters('A', {
@@ -64,6 +66,29 @@ describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
     expect(queuedItem).toBeDefined()
     expect(queuedItem?.prescription).toContain('Amoxicillin')
     expect(queuedItem?.pharmacyStatus).toBe('pending')
+    expect(queuedItem?.pharmacyQueueNumber).toBe(doctorExam.encounter.pharmacyQueueNumber)
+
+    // 4b. Test Ranap (Rawat Inap) prescription gets -R suffix queue number
+    const ranapExam = await submitDoctorAssessment('A', {
+      encounterId: (
+        await createEncounter('A', {
+          patientId: patient.id,
+          locationIdentifier: 'POLI-UMUM',
+          complaint: 'Observasi DBD Rawat Inap',
+        })
+      ).id,
+      assessment: {
+        diagnosis: 'Dengue Fever',
+      },
+      actionType: 'rawat_inap',
+      actionDetails: {
+        ward: 'VIP 1',
+        room: 'Kamar 102',
+        prescription: 'Cairan Infus RL 20 tpm\nParacetamol infus 1000mg',
+      },
+    })
+    expect(ranapExam.inpatientEncounter?.pharmacyQueueNumber).toBeDefined()
+    expect(ranapExam.inpatientEncounter?.pharmacyQueueNumber).toContain('-R')
 
     // 5. Pharmacist reports issue (Obat Bermasalah)
     const issueReported = await reportPharmacyIssue(

@@ -146,7 +146,10 @@ export function FarmasiDialog({
                   antrian
                 </span>
                 <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight font-mono">
-                  {encounter.queueNumber}
+                  {encounter.pharmacyQueueNumber ||
+                    (encounter.encounterType === 'inpatient'
+                      ? `${encounter.queueNumber}-R`
+                      : encounter.queueNumber)}
                 </h1>
               </div>
             </div>
@@ -274,7 +277,10 @@ export function FarmasiDialog({
                 antrian
               </span>
               <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight font-mono">
-                {encounter.queueNumber}
+                {encounter.pharmacyQueueNumber ||
+                  (encounter.encounterType === 'inpatient'
+                    ? `${encounter.queueNumber}-R`
+                    : encounter.queueNumber)}
               </h1>
             </div>
 
