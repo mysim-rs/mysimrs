@@ -332,6 +332,13 @@ export function createSatusehatCondition(
   return requestFhirResource(organization, 'Condition', 'POST', condition)
 }
 
+export function createSatusehatMedication(
+  organization: SatusehatOrganization,
+  medication: JsonObject,
+) {
+  return requestFhirResource(organization, 'Medication', 'POST', medication)
+}
+
 export function createSatusehatMedicationRequest(
   organization: SatusehatOrganization,
   medicationRequest: JsonObject,

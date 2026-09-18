@@ -9,6 +9,7 @@ import { logger } from '#/lib/logger'
 import {
   createSatusehatCondition,
   createSatusehatEncounter,
+  createSatusehatMedication,
   createSatusehatMedicationDispense,
   createSatusehatMedicationRequest,
   createSatusehatObservation,
@@ -941,12 +942,107 @@ export async function submitDoctorAssessment(
         }
       }
 
-      // 1e. MedicationRequest (Resep Obat)
+      // 1e. Medication & MedicationRequest (Resep Obat)
       if (payload.actionType === 'resep_obat' && payload.actionDetails?.prescription) {
+        const prescriptionText = String(payload.actionDetails.prescription)
+        const prescriptionId = `RX-${encounter.queueNumber || '001'}-${Date.now()}`
+        let medicationId: string | null = null
+
+        try {
+          const medPayload = {
+            resourceType: 'Medication',
+            meta: {
+              profile: [
+                'https://fhir.kemkes.go.id/r4/StructureDefinition/Medication',
+              ],
+            },
+            identifier: [
+              {
+                system: `http://sys-ids.kemkes.go.id/medication/${credentials.organizationId}`,
+                use: 'official',
+                value: `MED-${prescriptionId}-1`,
+              },
+            ],
+            status: 'active',
+            code: {
+              coding: [
+                {
+                  system: 'http://sys-ids.kemkes.go.id/kfa',
+                  code: '93001019',
+                  display: prescriptionText.slice(0, 100),
+                },
+              ],
+              text: prescriptionText,
+            },
+            extension: [
+              {
+                url: 'https://fhir.kemkes.go.id/r4/StructureDefinition/MedicationType',
+                valueCodeableConcept: {
+                  coding: [
+                    {
+                      system:
+                        'http://terminology.kemkes.go.id/CodeSystem/medication-type',
+                      code: 'NC',
+                      display: 'Non-compound',
+                    },
+                  ],
+                },
+              },
+            ],
+          }
+          const medRes = await createSatusehatMedication(organization, medPayload)
+          if (medRes.body.id && typeof medRes.body.id === 'string') {
+            medicationId = medRes.body.id
+          }
+        } catch (medErr) {
+          logger.warn('medication.satusehat_sync_warning', {
+            error: medErr instanceof Error ? medErr.message : String(medErr),
+          })
+        }
+
         const medReqPayload = {
           resourceType: 'MedicationRequest',
-          status: 'active',
+          identifier: [
+            {
+              system: `http://sys-ids.kemkes.go.id/prescription/${credentials.organizationId}`,
+              use: 'official',
+              value: prescriptionId,
+            },
+            {
+              system: `http://sys-ids.kemkes.go.id/prescription-item/${credentials.organizationId}`,
+              use: 'official',
+              value: `${prescriptionId}-1`,
+            },
+          ],
+          status: 'completed',
           intent: 'order',
+          category: [
+            {
+              coding: [
+                {
+                  system:
+                    'http://terminology.hl7.org/CodeSystem/medicationrequest-category',
+                  code:
+                    encounter.encounterType === 'inpatient' ||
+                    payload.actionType === 'rawat_inap'
+                      ? 'inpatient'
+                      : 'outpatient',
+                  display:
+                    encounter.encounterType === 'inpatient' ||
+                    payload.actionType === 'rawat_inap'
+                      ? 'Inpatient'
+                      : 'Outpatient',
+                },
+              ],
+            },
+          ],
+          priority: 'routine',
+          medicationReference: {
+            reference: medicationId
+              ? `Medication/${medicationId}`
+              : `Medication/8f299a19-5887-4b8e-90a2-c2c15ecbe1d1`,
+            display: prescriptionText,
+          },
           subject: {
             reference: `Patient/${patient.satusehatId}`,
             display: patient.nameText,
@@ -959,8 +1055,38 @@ export async function submitDoctorAssessment(
             reference: practitionerRef,
             display: encounter.practitionerName ?? 'Dokter Pemeriksa',
           },
-          medicationCodeableConcept: {
-            text: String(payload.actionDetails.prescription),
+          ...(satusehatConditionId
+            ? {
+                reasonReference: [
+                  {
+                    reference: `Condition/${satusehatConditionId}`,
+                    display: payload.assessment.diagnosis || 'Diagnosis',
+                  },
+                ],
+              }
+            : {}),
+          dosageInstruction: [
+            {
+              sequence: 1,
+              text: prescriptionText,
+              patientInstruction: prescriptionText,
+            },
+          ],
+          dispenseRequest: {
+            dispenseInterval: {
+              value: 1,
+              unit: 'days',
+              system: 'http://unitsofmeasure.org',
+              code: 'd',
+            },
+            validityPeriod: {
+              start: nowIso,
+              end: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+            },
+            numberOfRepeatsAllowed: 0,
+            performer: {
+              reference: `Organization/${credentials.organizationId}`,
+            },
           },
         }
         const medRes = await createSatusehatMedicationRequest(organization, medReqPayload)
@@ -1954,10 +2080,43 @@ export async function completePharmacyDispense(
       const preparedIso = encounter.pharmacyPreparedAt
         ? new Date(encounter.pharmacyPreparedAt).toISOString()
         : nowIso
-
+      const credentials = getSatusehatCredentials(organization)
+      const prescriptionId = `RX-${encounter.queueNumber || '001'}-${encounter.createdAt.getTime()}`
       const dispensePayload = {
         resourceType: 'MedicationDispense',
+        identifier: [
+          {
+            system: `http://sys-ids.kemkes.go.id/prescription/${credentials.organizationId}`,
+            use: 'official',
+            value: prescriptionId,
+          },
+          {
+            system: `http://sys-ids.kemkes.go.id/prescription-item/${credentials.organizationId}`,
+            use: 'official',
+            value: `${prescriptionId}-1`,
+          },
+        ],
         status: 'completed',
+        category: {
+          coding: [
+            {
+              system:
+                'http://terminology.hl7.org/fhir/CodeSystem/medicationdispense-category',
+              code:
+                encounter.encounterType === 'inpatient'
+                  ? 'inpatient'
+                  : 'outpatient',
+              display:
+                encounter.encounterType === 'inpatient'
+                  ? 'Inpatient'
+                  : 'Outpatient',
+            },
+          ],
+        },
+        medicationReference: {
+          reference: 'Medication/8f299a19-5887-4b8e-90a2-c2c15ecbe1d1',
+          display: encounter.prescription || 'Resep Obat',
+        },
         ...(encounter.satusehatMedicationRequestId
           ? {
               authorizingPrescription: [
@@ -1978,7 +2137,9 @@ export async function completePharmacyDispense(
         whenHandedOver: nowIso,
         note: [
           {
-            text: encounter.prescription || 'Resep Obat Diserahkan oleh Petugas Farmasi',
+            text:
+              encounter.prescription ||
+              'Resep Obat Diserahkan oleh Petugas Farmasi',
           },
         ],
       }
