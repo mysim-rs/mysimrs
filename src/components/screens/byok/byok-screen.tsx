@@ -99,8 +99,6 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
           isDarkMode={isDarkMode}
           toggleDarkMode={toggleDarkMode}
           selectedPoli={selectedPoli}
-          onSelectPoli={setSelectedPoli}
-          availablePoliList={availablePoliList}
         />
 
         {/* MAIN WORKSPACE BODY */}
@@ -156,8 +154,6 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
                   encounters={encountersList}
                   onPeriksaPasien={handlePeriksaPasien}
                   selectedPoli={selectedPoli}
-                  onSelectPoli={setSelectedPoli}
-                  availablePoliList={availablePoliList}
                 />
               )}
 

@@ -11,32 +11,33 @@ import {
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card'
+import { getPoliDisplayName } from '#/config/poliklinik'
 import type { EncounterItem } from '#/services/encounter-api.service'
 
 interface ByokPasienPoliTabProps {
   encounters: EncounterItem[]
   onPeriksaPasien: (encounter: EncounterItem) => void
   selectedPoli?: string
-  onSelectPoli?: (poli: string) => void
-  availablePoliList?: { value: string; label: string }[]
 }
 
 export function ByokPasienPoliTab({
   encounters,
   onPeriksaPasien,
   selectedPoli,
-  onSelectPoli,
-  availablePoliList,
 }: ByokPasienPoliTabProps) {
+  const poliDisplayName = selectedPoli
+    ? getPoliDisplayName(selectedPoli)
+    : 'Poliklinik'
+
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
-      {/* List Pasien Card - Following dokter-screen.tsx design */}
+      {/* List Pasien Card - Strictly for assigned poliklinik */}
       <Card className="border-border/80 bg-card shadow-xs rounded-2xl overflow-hidden">
         <CardHeader className="border-b border-border/70 pb-4 bg-muted/20">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <CardTitle className="text-lg font-bold tracking-tight text-foreground">
-                List Pasien
+                List Pasien • {poliDisplayName}
               </CardTitle>
               <div className="flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary ring-1 ring-primary/25">
                 <span className="relative flex size-2">
@@ -54,32 +55,6 @@ export function ByokPasienPoliTab({
             </Badge>
           </div>
         </CardHeader>
-
-        {/* Poliklinik Switching Pills */}
-        {availablePoliList && onSelectPoli && (
-          <div className="flex flex-wrap items-center gap-1.5 px-6 py-2.5 bg-muted/10 border-b border-border/60">
-            <span className="text-xs font-medium text-muted-foreground mr-1">
-              Poliklinik:
-            </span>
-            {availablePoliList.map((poli) => {
-              const isActive = selectedPoli === poli.value
-              return (
-                <button
-                  key={poli.value}
-                  type="button"
-                  onClick={() => onSelectPoli(poli.value)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
-                    isActive
-                      ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                      : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-                  }`}
-                >
-                  {poli.label}
-                </button>
-              )
-            })}
-          </div>
-        )}
 
         <CardContent className="p-0">
           {encounters.length === 0 ? (

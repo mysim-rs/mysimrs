@@ -25,8 +25,13 @@ export function useByokTabs(
   React.useEffect(() => {
     if (initialPoliId) {
       setSelectedPoli(normalizePoliIdentifier(initialPoliId))
+    } else if (userEmail) {
+      const assigned = getDoctorPoliIdentifier(userEmail)
+      if (assigned) {
+        setSelectedPoli(assigned)
+      }
     }
-  }, [initialPoliId])
+  }, [initialPoliId, userEmail])
 
   const [activeTabId, setActiveTabId] = React.useState('notebook')
   const [centerTabs, setCenterTabs] =
