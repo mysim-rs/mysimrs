@@ -39,7 +39,34 @@ export function LoginScreen() {
     }
 
     logger.success('login.succeeded', { email })
-    window.location.href = '/'
+    
+    // Check session to route properly on public vs staff domain
+    const { data: sessionData } = await authClient.getSession()
+    const role = (sessionData?.user as { role?: string })?.role
+
+    if (window.location.search.includes('portal=staff') || window.location.hostname.startsWith('petugas') || window.location.hostname.startsWith('staf') || window.location.hostname.startsWith('admin')) {
+      window.location.href = '/'
+    } else {
+      switch (role) {
+        case 'dokter':
+          window.location.href = '/byok'
+          break
+        case 'perawat':
+          window.location.href = '/perawat'
+          break
+        case 'it':
+          window.location.href = '/it'
+          break
+        case 'farmasi':
+          window.location.href = '/farmasi'
+          break
+        case 'administrasi':
+          window.location.href = '/administrasi'
+          break
+        default:
+          window.location.href = '/'
+      }
+    }
   }
 
   return (

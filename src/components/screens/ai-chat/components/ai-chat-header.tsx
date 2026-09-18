@@ -1,5 +1,6 @@
 import { Building2, LogIn, RotateCcw } from 'lucide-react'
 import type { TenantInfo } from '#/lib/tenant'
+import { getStaffPortalUrl } from '#/lib/portal'
 
 interface AiChatHeaderProps {
   tenant: TenantInfo
@@ -12,6 +13,8 @@ export function AiChatHeader({
   onSwitchTenant,
   onResetChat,
 }: AiChatHeaderProps) {
+  const staffPortalUrl = getStaffPortalUrl()
+
   return (
     <header className="shrink-0 h-16 border-b border-border/80 bg-background/80 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shadow-2xs select-none z-20">
       {/* Left Branding */}
@@ -20,8 +23,10 @@ export function AiChatHeader({
           <Building2 className="size-5" />
         </div>
 
-        <div className="text-base sm:text-lg font-bold tracking-tight text-foreground leading-tight">
-          {tenant.name}
+        <div>
+          <div className="text-base sm:text-lg font-bold tracking-tight text-foreground leading-tight">
+            {tenant.name}
+          </div>
         </div>
       </div>
 
@@ -66,11 +71,11 @@ export function AiChatHeader({
 
         {/* Login Staff Link */}
         <a
-          href="/login"
+          href={staffPortalUrl}
           className="flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition shadow-2xs"
         >
           <LogIn className="size-3.5" />
-          <span className="hidden sm:inline">Login Petugas</span>
+          <span className="hidden sm:inline">Portal Petugas</span>
         </a>
       </div>
     </header>
