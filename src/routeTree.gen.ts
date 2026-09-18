@@ -18,6 +18,7 @@ import { Route as ApiEncountersAssessmentRouteImport } from './routes/api/encoun
 import { Route as ApiEncountersDischargeRouteImport } from './routes/api/encounters/discharge'
 import { Route as ApiEncountersPharmacyDispenseRouteImport } from './routes/api/encounters/pharmacy-dispense'
 import { Route as ApiEncountersPharmacyIssueRouteImport } from './routes/api/encounters/pharmacy-issue'
+import { Route as ApiEncountersPharmacyPrepareRouteImport } from './routes/api/encounters/pharmacy-prepare'
 import { Route as ApiEncountersRevisePrescriptionRouteImport } from './routes/api/encounters/revise-prescription'
 import { Route as ApiLocationsIndexRouteImport } from './routes/api/locations/index'
 import { Route as ApiPatientsIndexRouteImport } from './routes/api/patients/index'
@@ -71,6 +72,12 @@ const ApiEncountersPharmacyIssueRoute =
     path: '/api/encounters/pharmacy-issue',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiEncountersPharmacyPrepareRoute =
+  ApiEncountersPharmacyPrepareRouteImport.update({
+    id: '/api/encounters/pharmacy-prepare',
+    path: '/api/encounters/pharmacy-prepare',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiEncountersRevisePrescriptionRoute =
   ApiEncountersRevisePrescriptionRouteImport.update({
     id: '/api/encounters/revise-prescription',
@@ -102,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/api/encounters/discharge': typeof ApiEncountersDischargeRoute
   '/api/encounters/pharmacy-dispense': typeof ApiEncountersPharmacyDispenseRoute
   '/api/encounters/pharmacy-issue': typeof ApiEncountersPharmacyIssueRoute
+  '/api/encounters/pharmacy-prepare': typeof ApiEncountersPharmacyPrepareRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
   '/api/patients/$patientId': typeof ApiPatientsPatientIdRoute
   '/api/encounters/': typeof ApiEncountersIndexRoute
@@ -117,6 +125,7 @@ export interface FileRoutesByTo {
   '/api/encounters/discharge': typeof ApiEncountersDischargeRoute
   '/api/encounters/pharmacy-dispense': typeof ApiEncountersPharmacyDispenseRoute
   '/api/encounters/pharmacy-issue': typeof ApiEncountersPharmacyIssueRoute
+  '/api/encounters/pharmacy-prepare': typeof ApiEncountersPharmacyPrepareRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
   '/api/patients/$patientId': typeof ApiPatientsPatientIdRoute
   '/api/encounters': typeof ApiEncountersIndexRoute
@@ -133,6 +142,7 @@ export interface FileRoutesById {
   '/api/encounters/discharge': typeof ApiEncountersDischargeRoute
   '/api/encounters/pharmacy-dispense': typeof ApiEncountersPharmacyDispenseRoute
   '/api/encounters/pharmacy-issue': typeof ApiEncountersPharmacyIssueRoute
+  '/api/encounters/pharmacy-prepare': typeof ApiEncountersPharmacyPrepareRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
   '/api/patients/$patientId': typeof ApiPatientsPatientIdRoute
   '/api/encounters/': typeof ApiEncountersIndexRoute
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/api/encounters/discharge'
     | '/api/encounters/pharmacy-dispense'
     | '/api/encounters/pharmacy-issue'
+    | '/api/encounters/pharmacy-prepare'
     | '/api/encounters/revise-prescription'
     | '/api/patients/$patientId'
     | '/api/encounters/'
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '/api/encounters/discharge'
     | '/api/encounters/pharmacy-dispense'
     | '/api/encounters/pharmacy-issue'
+    | '/api/encounters/pharmacy-prepare'
     | '/api/encounters/revise-prescription'
     | '/api/patients/$patientId'
     | '/api/encounters'
@@ -180,6 +192,7 @@ export interface FileRouteTypes {
     | '/api/encounters/discharge'
     | '/api/encounters/pharmacy-dispense'
     | '/api/encounters/pharmacy-issue'
+    | '/api/encounters/pharmacy-prepare'
     | '/api/encounters/revise-prescription'
     | '/api/patients/$patientId'
     | '/api/encounters/'
@@ -196,6 +209,7 @@ export interface RootRouteChildren {
   ApiEncountersDischargeRoute: typeof ApiEncountersDischargeRoute
   ApiEncountersPharmacyDispenseRoute: typeof ApiEncountersPharmacyDispenseRoute
   ApiEncountersPharmacyIssueRoute: typeof ApiEncountersPharmacyIssueRoute
+  ApiEncountersPharmacyPrepareRoute: typeof ApiEncountersPharmacyPrepareRoute
   ApiEncountersRevisePrescriptionRoute: typeof ApiEncountersRevisePrescriptionRoute
   ApiPatientsPatientIdRoute: typeof ApiPatientsPatientIdRoute
   ApiEncountersIndexRoute: typeof ApiEncountersIndexRoute
@@ -268,6 +282,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiEncountersPharmacyIssueRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/encounters/pharmacy-prepare': {
+      id: '/api/encounters/pharmacy-prepare'
+      path: '/api/encounters/pharmacy-prepare'
+      fullPath: '/api/encounters/pharmacy-prepare'
+      preLoaderRoute: typeof ApiEncountersPharmacyPrepareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/encounters/revise-prescription': {
       id: '/api/encounters/revise-prescription'
       path: '/api/encounters/revise-prescription'
@@ -308,6 +329,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEncountersDischargeRoute: ApiEncountersDischargeRoute,
   ApiEncountersPharmacyDispenseRoute: ApiEncountersPharmacyDispenseRoute,
   ApiEncountersPharmacyIssueRoute: ApiEncountersPharmacyIssueRoute,
+  ApiEncountersPharmacyPrepareRoute: ApiEncountersPharmacyPrepareRoute,
   ApiEncountersRevisePrescriptionRoute: ApiEncountersRevisePrescriptionRoute,
   ApiPatientsPatientIdRoute: ApiPatientsPatientIdRoute,
   ApiEncountersIndexRoute: ApiEncountersIndexRoute,

@@ -139,7 +139,11 @@ export function DoctorAssessmentDialog({
         actionDetails,
       })
 
-      broadcastQueueUpdate()
+      broadcastQueueUpdate({
+        type: 'QUEUE_UPDATED',
+        encounterId: encounter.id,
+        patientName: encounter.patientName,
+      })
       toast.success(
         actionType === 'rawat_inap'
           ? `Pasien ${encounter.patientName} berhasil didaftarkan ke Rawat Inap (${actionDetails?.ward}) & SATUSEHAT!`

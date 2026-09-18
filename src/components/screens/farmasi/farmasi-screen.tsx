@@ -55,16 +55,19 @@ export function FarmasiScreen() {
   useEffect(() => {
     loadData()
 
-    // Real-time synchronization via BroadcastChannel, storage events, and polling
+    // Real-time synchronization via BroadcastChannel, storage events, and active polling
     const unsubscribe = subscribeToQueueUpdates((event) => {
       loadData(true)
       if (event?.type === 'PRESCRIPTION_REVISED') {
         toast.info(
           `Dokter telah merevisi resep untuk pasien ${event.patientName || ''}`,
         )
+      } else if (event?.type === 'QUEUE_UPDATED' && event.patientName) {
+        toast.info(`Resep obat baru masuk untuk pasien ${event.patientName}`)
       }
     })
 
+    // Active auto-sync interval every 2 seconds without requiring manual refresh
     const interval = setInterval(() => {
       if (
         typeof document !== 'undefined' &&
@@ -72,7 +75,7 @@ export function FarmasiScreen() {
       ) {
         loadData(true)
       }
-    }, 3000)
+    }, 2000)
 
     const handleFocus = () => loadData(true)
     window.addEventListener('focus', handleFocus)
@@ -188,6 +191,7 @@ export function FarmasiScreen() {
                   <tbody className="divide-y divide-slate-100">
                     {pharmacyList.map((encounter) => {
                       const isIssue = encounter.pharmacyStatus === 'issue'
+                      const isPrepared = encounter.pharmacyStatus === 'prepared'
                       const isCompleted = encounter.pharmacyStatus === 'completed'
                       const isRevised = encounter.pharmacyStatus === 'revised'
 
@@ -199,7 +203,11 @@ export function FarmasiScreen() {
                               ? 'bg-amber-50/60'
                               : isRevised
                                 ? 'bg-indigo-50/40'
-                                : ''
+                                : isPrepared
+                                  ? 'bg-teal-50/40'
+                                  : isCompleted
+                                    ? 'bg-emerald-50/30'
+                                    : ''
                           }`}
                         >
                           {/* Column: Antrian */}
@@ -241,10 +249,15 @@ export function FarmasiScreen() {
                                 <Sparkles className="size-3" />
                                 Resep Direvisi
                               </Badge>
+                            ) : isPrepared ? (
+                              <Badge className="bg-teal-100 text-teal-900 border-teal-300 font-bold gap-1">
+                                <CheckCircle2 className="size-3" />
+                                1. Siap Diambil
+                              </Badge>
                             ) : isCompleted ? (
                               <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300 font-bold gap-1">
                                 <CheckCircle2 className="size-3" />
-                                Selesai Diserahkan
+                                2. Selesai Diserahkan
                               </Badge>
                             ) : (
                               <Badge className="bg-sky-100 text-sky-900 border-sky-300 font-bold">
@@ -262,9 +275,11 @@ export function FarmasiScreen() {
                               className={`rounded-xl font-bold px-4 py-2 ${
                                 isIssue
                                   ? 'border-2 border-amber-400 text-amber-950 bg-amber-50 hover:bg-amber-100'
-                                  : isCompleted
-                                    ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                    : 'bg-slate-900 text-white hover:bg-slate-950 shadow-xs'
+                                  : isPrepared
+                                    ? 'bg-teal-700 text-white hover:bg-teal-800 shadow-xs'
+                                    : isCompleted
+                                      ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                      : 'bg-slate-900 text-white hover:bg-slate-950 shadow-xs'
                               }`}
                             >
                               &quot;Lihat Obat&quot;

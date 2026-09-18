@@ -7,13 +7,14 @@ import {
   completePharmacyDispense,
   createEncounter,
   listEncounters,
+  preparePharmacyMedication,
   reportPharmacyIssue,
   reviseDoctorPrescription,
   submitDoctorAssessment,
 } from '@/services/encounter.service'
 
 describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
-  test('handles full pharmacy cycle: prescription -> issue report -> doctor revision -> pharmacy dispense -> SATUSEHAT MedicationDispense', async () => {
+  test('handles full pharmacy cycle: prescription -> issue report -> doctor revision -> pharmacy prepare (stage 1) -> pharmacy dispense (stage 2) -> SATUSEHAT MedicationDispense', async () => {
     // 1. Get test patient
     const [patient] = await db
       .select()
@@ -95,14 +96,26 @@ describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
     expect(revised.prescription).toContain('Cefixime')
     expect(revised.pharmacyIssueMessage).toBeNull()
 
-    // 8. Pharmacist sees revised prescription and completes dispensing (Selesai)
+    // 8. Stage 1 Verification: Pharmacist marks medication as prepared & ready for pickup
+    const preparedMedication = await preparePharmacyMedication('A', outpatient.id)
+    expect(preparedMedication.pharmacyStatus).toBe('prepared')
+    expect(preparedMedication.pharmacyPreparedAt).toBeDefined()
+
+    const pharmacyQueuePrepared = await listEncounters('A', {
+      pharmacyQueue: true,
+    })
+    const queuedPrepared = pharmacyQueuePrepared.find((e) => e.id === outpatient.id)
+    expect(queuedPrepared?.pharmacyStatus).toBe('prepared')
+    expect(queuedPrepared?.pharmacyPreparedAt).toBeDefined()
+
+    // 9. Stage 2 Verification: Pharmacist hands over medication & completes dispense (Selesai)
     const completedDispense = await completePharmacyDispense('A', outpatient.id)
 
     expect(completedDispense.pharmacyStatus).toBe('completed')
     expect(completedDispense.pharmacyDispensedAt).toBeDefined()
     expect(completedDispense.status).toBe('finished')
 
-    // 9. Doctor queue list now displays finished status
+    // 10. Doctor queue list now displays finished status
     const doctorQueueFinal = await listEncounters('A', {
       locationIdentifier: 'POLI-UMUM',
     })

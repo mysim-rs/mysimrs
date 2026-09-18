@@ -93,7 +93,13 @@ export async function listEncounters(
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
     conditions.push(
       or(
-        ne(encounters.status, 'finished'),
+        and(
+          ne(encounters.status, 'finished'),
+          or(
+            sql`${encounters.pharmacyStatus} IS NULL`,
+            ne(encounters.pharmacyStatus, 'completed'),
+          ),
+        ),
         gte(encounters.updatedAt, twentyFourHoursAgo),
       ),
     )
@@ -154,6 +160,7 @@ export async function listEncounters(
       pharmacyStatus: encounters.pharmacyStatus,
       pharmacyIssueMessage: encounters.pharmacyIssueMessage,
       pharmacyIssueAt: encounters.pharmacyIssueAt,
+      pharmacyPreparedAt: encounters.pharmacyPreparedAt,
       pharmacyDispensedAt: encounters.pharmacyDispensedAt,
       createdAt: encounters.createdAt,
       updatedAt: encounters.updatedAt,
@@ -1456,6 +1463,44 @@ export async function reviseDoctorPrescription(
   return updated
 }
 
+export async function preparePharmacyMedication(
+  organization: SatusehatOrganization,
+  encounterId: string,
+) {
+  const [encounter] = await db
+    .select()
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.id, encounterId),
+        eq(encounters.satusehatOrganization, organization),
+      ),
+    )
+
+  if (!encounter) {
+    throw new Error('Encounter not found in this organization')
+  }
+
+  const now = new Date()
+  const [updated] = await db
+    .update(encounters)
+    .set({
+      pharmacyStatus: 'prepared',
+      pharmacyPreparedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(encounters.id, encounterId))
+    .returning()
+
+  logger.success('pharmacy.prepared', {
+    encounterId: updated.id,
+    patientName: updated.patientName,
+    preparedAt: now.toISOString(),
+  })
+
+  return updated
+}
+
 export async function completePharmacyDispense(
   organization: SatusehatOrganization,
   encounterId: string,
@@ -1483,6 +1528,10 @@ export async function completePharmacyDispense(
   if (patient?.satusehatId && encounter.satusehatId) {
     try {
       const nowIso = new Date().toISOString()
+      const preparedIso = encounter.pharmacyPreparedAt
+        ? new Date(encounter.pharmacyPreparedAt).toISOString()
+        : nowIso
+
       const dispensePayload = {
         resourceType: 'MedicationDispense',
         status: 'completed',
@@ -1502,7 +1551,7 @@ export async function completePharmacyDispense(
         context: {
           reference: `Encounter/${encounter.satusehatId}`,
         },
-        whenPrepared: nowIso,
+        whenPrepared: preparedIso,
         whenHandedOver: nowIso,
         note: [
           {

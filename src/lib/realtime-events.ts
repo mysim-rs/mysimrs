@@ -6,6 +6,7 @@ export type QueueEvent = {
     | 'QUEUE_CREATED'
     | 'PHARMACY_ISSUE'
     | 'PRESCRIPTION_REVISED'
+    | 'PHARMACY_PREPARED'
     | 'PHARMACY_COMPLETED'
   encounterId?: string
   patientName?: string

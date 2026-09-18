@@ -4,8 +4,10 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  PackageCheck,
   Pill,
   Send,
+  Sparkles,
   User,
   X,
 } from 'lucide-react'
@@ -24,6 +26,7 @@ import { Badge } from '#/components/ui/badge'
 import { broadcastQueueUpdate } from '#/lib/realtime-events'
 import {
   completePharmacyDispense,
+  preparePharmacyMedication,
   reportPharmacyIssue,
 } from '#/services/encounter-api.service'
 
@@ -55,7 +58,32 @@ export function FarmasiDialog({
 
   if (!encounter) return null
 
-  // 1. Pharmacist completes dispensing the medication
+  const isPrepared = encounter.pharmacyStatus === 'prepared'
+  const isCompleted = encounter.pharmacyStatus === 'completed'
+
+  // Stage 1 Verification: Pharmacist marks medication as prepared & ready for pickup
+  const handlePrepareMedication = async () => {
+    setSubmitting(true)
+    try {
+      await preparePharmacyMedication(encounter.id)
+      broadcastQueueUpdate({
+        type: 'PHARMACY_PREPARED',
+        encounterId: encounter.id,
+        patientName: encounter.patientName,
+      })
+      toast.success(
+        `Obat untuk pasien ${encounter.patientName} selesai disiapkan & siap diambil!`,
+      )
+      onOpenChange(false)
+      onSuccess()
+    } catch {
+      toast.error('Gagal memverifikasi penyiapan obat')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // Stage 2 Verification: Pharmacist completes handing over / dispensing the medication
   const handleCompleteDispense = async () => {
     setSubmitting(true)
     try {
@@ -77,7 +105,7 @@ export function FarmasiDialog({
     }
   }
 
-  // 2. Pharmacist reports prescription issue to doctor
+  // Pharmacist reports prescription issue to doctor
   const handleSendIssue = async () => {
     if (!issueMessage.trim()) {
       toast.error('Silakan isi pesan masalah obat terlebih dahulu')
@@ -160,6 +188,20 @@ export function FarmasiDialog({
                     Resep telah direvisi oleh dokter pemeriksa
                   </div>
                 )}
+
+                {isPrepared && (
+                  <div className="rounded-lg bg-teal-50 border border-teal-200 p-2 text-[11px] text-teal-800 font-semibold flex items-center gap-1.5">
+                    <PackageCheck className="size-3.5 text-teal-600 shrink-0" />
+                    Tahap 1: Obat sudah selesai disiapkan & siap diambil
+                  </div>
+                )}
+
+                {isCompleted && (
+                  <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-[11px] text-emerald-800 font-semibold flex items-center gap-1.5">
+                    <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
+                    Tahap 2: Obat telah selesai diserahkan ke pasien
+                  </div>
+                )}
               </div>
 
               <div className="text-[11px] text-slate-400 text-right">
@@ -167,25 +209,60 @@ export function FarmasiDialog({
               </div>
             </div>
 
-            {/* Bottom Actions - Matches sketch ["Obat bermasalah"] ["Selesai"] */}
+            {/* Bottom Actions - 2-Stage Verification */}
             <div className="w-full flex items-center justify-between gap-3 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={submitting}
-                onClick={() => setStep('report_issue')}
-                className="flex-1 rounded-xl border-2 border-amber-300 bg-amber-50/60 text-amber-900 font-bold hover:bg-amber-100 hover:text-amber-950 py-5"
-              >
-                &quot;Obat bermasalah&quot;
-              </Button>
-              <Button
-                type="button"
-                disabled={submitting}
-                onClick={handleCompleteDispense}
-                className="flex-1 rounded-xl bg-slate-900 hover:bg-slate-950 text-white font-bold py-5 shadow-sm"
-              >
-                {submitting ? 'Menyimpan...' : '"Selesai"'}
-              </Button>
+              {isCompleted ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onOpenChange(false)}
+                  className="w-full rounded-xl border-2 border-slate-200 text-slate-700 font-bold py-5"
+                >
+                  Tutup
+                </Button>
+              ) : isPrepared ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={submitting}
+                    onClick={() => setStep('report_issue')}
+                    className="flex-1 rounded-xl border-2 border-amber-300 bg-amber-50/60 text-amber-900 font-bold hover:bg-amber-100 hover:text-amber-950 py-5"
+                  >
+                    &quot;Obat bermasalah&quot;
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleCompleteDispense}
+                    className="flex-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-5 shadow-sm gap-1.5"
+                  >
+                    <CheckCircle2 className="size-4" />
+                    {submitting ? 'Menyimpan...' : '"Selesai Diserahkan"'}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={submitting}
+                    onClick={() => setStep('report_issue')}
+                    className="flex-1 rounded-xl border-2 border-amber-300 bg-amber-50/60 text-amber-900 font-bold hover:bg-amber-100 hover:text-amber-950 py-5"
+                  >
+                    &quot;Obat bermasalah&quot;
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handlePrepareMedication}
+                    className="flex-1 rounded-xl bg-slate-900 hover:bg-slate-950 text-white font-bold py-5 shadow-sm gap-1.5"
+                  >
+                    <PackageCheck className="size-4" />
+                    {submitting ? 'Menyimpan...' : '"Selesai Disiapkan"'}
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         ) : (

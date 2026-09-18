@@ -38,9 +38,10 @@ export type EncounterItem = {
   satusehatServiceRequestId?: string | null
   // Pharmacy fields
   prescription?: string | null
-  pharmacyStatus?: 'pending' | 'issue' | 'revised' | 'completed' | null
+  pharmacyStatus?: 'pending' | 'issue' | 'revised' | 'prepared' | 'completed' | null
   pharmacyIssueMessage?: string | null
   pharmacyIssueAt?: string | null
+  pharmacyPreparedAt?: string | null
   pharmacyDispensedAt?: string | null
   periodStart: string
   periodEnd: string | null
@@ -149,6 +150,14 @@ export async function revisePrescription(
   const res = await axios.post<{ data: EncounterItem }>(
     '/api/encounters/revise-prescription',
     { encounterId, revisedPrescription },
+  )
+  return res.data.data
+}
+
+export async function preparePharmacyMedication(encounterId: string) {
+  const res = await axios.post<{ data: EncounterItem }>(
+    '/api/encounters/pharmacy-prepare',
+    { encounterId },
   )
   return res.data.data
 }

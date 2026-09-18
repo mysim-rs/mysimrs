@@ -215,9 +215,10 @@ export const encounters = pgTable(
     satusehatServiceRequestId: text('satusehat_service_request_id'),
     // Pharmacy (Farmasi) Workflow Columns
     prescription: text('prescription'),
-    pharmacyStatus: text('pharmacy_status'), // 'pending' | 'issue' | 'revised' | 'completed'
+    pharmacyStatus: text('pharmacy_status'), // 'pending' | 'issue' | 'revised' | 'prepared' | 'completed'
     pharmacyIssueMessage: text('pharmacy_issue_message'),
     pharmacyIssueAt: timestamp('pharmacy_issue_at', { withTimezone: true }),
+    pharmacyPreparedAt: timestamp('pharmacy_prepared_at', { withTimezone: true }),
     pharmacyDispensedAt: timestamp('pharmacy_dispensed_at', { withTimezone: true }),
     meta: jsonb().$type<FhirObject>(),
     identifier: jsonb().$type<FhirObject[]>(),
