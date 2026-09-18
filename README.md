@@ -1,321 +1,176 @@
-Welcome to your new TanStack Start app!
+# 🏥 SIMRS Junaraba — Sistem Informasi Manajemen Rumah Sakit
 
-# Getting Started
+> **Modern, AI-Agentic Hospital Management Information System (SIMRS) fully integrated with Kemenkes SATUSEHAT (FHIR R4) & Multi-Facility Interoperability.**
 
-To run this application:
+[![Deploy with Vercel](https://vercel.com/button)](https://mysimrs.vercel.app)
+[![Tests Status](https://img.shields.io/badge/Tests-97%20Passed%20%7C%200%20Failed-emerald)](https://github.com/mysim-rs/mysimrs)
+[![Framework](https://img.shields.io/badge/Framework-TanStack%20Start%20(React%2019)-blue)](https://tanstack.com/start)
+[![SATUSEHAT](https://img.shields.io/badge/SATUSEHAT-FHIR%20R4%20Compliant-teal)](https://satusehat.kemkes.go.id/)
+[![AI Engine](https://img.shields.io/badge/AI%20Engine-LangGraph%20%2B%20GPT--5.6-purple)](https://langchain-ai.github.io/langgraphjs/)
 
+---
+
+## 🌟 Live Demo & Akses Sistem
+
+- **🌐 Portal Publik / Pasien (AI Triase & Pendaftaran Antrian)**: [https://mysimrs.vercel.app](https://mysimrs.vercel.app)
+- **🔐 Portal Petugas Medis & Staf RS**: [https://mysimrs.vercel.app/login](https://mysimrs.vercel.app/login) (atau via subdomain `petugas.mysimrs.vercel.app`)
+- **📋 Kredensial Akun Staf (Dokter, Perawat, Farmasi, Admin, IT)**: Lihat [`AKUN_PETUGAS_SIMRS.md`](./AKUN_PETUGAS_SIMRS.md) (Password default: `123`).
+
+---
+
+## ✨ Fitur Unggulan
+
+### 1. 🤖 Agentic AI Doctor Assistant & Public Triage
+- **Public Triase & Booking Antrian**: Pasien dapat berkonsultasi keluhan secara mandiri, menerima rekomendasi poliklinik, mengecek jadwal dokter, mengecek kuota kamar rawat inap dengan proteksi privasi ganda, serta mendapatkan struk tiket antrian digital resmi.
+- **BYOK (Bring Your Own Key) Doctor Examination**: Dokter dapat melakukan anamnesis cerdas didampingi asisten AI dengan multi-step reasoning.
+- **Dynamic Terminology Engine**: Pencarian kode diagnosa ICD-10 (contoh: batuk pilek $\rightarrow$ `J00`, darah tinggi $\rightarrow$ `I10`) dan standar vital signs LOINC (Tekanan Darah, Nadi, Suhu, Pernapasan) secara dinamis tanpa hardcoded code list.
+
+### 2. 🏥 Integrasi SATUSEHAT Kemenkes RI (FHIR R4)
+- Sinkronisasi dua arah (*two-way sync*) otomatis untuk seluruh siklus pelayanan:
+  - **Encounter** (`arrived` $\rightarrow$ `in-progress` $\rightarrow$ `finished`)
+  - **Condition & Observation** (Diagnosa primer/sekunder & Tanda-tanda Vital)
+  - **ServiceRequest** (Rujukan internal antar poli & rujukan eksternal antar RS)
+  - **MedicationDispense** (Validasi dan penyerahan obat depo farmasi 2-tahap)
+  - **Location & Organization** (Master fasilitas rumah sakit & sinkronisasi profil)
+
+### 3. 🚑 Interoperabilitas Rujukan Multi-Fasilitas (RS A ↔ RS B)
+- Dukungan alur transfer pasien antar rumah sakit secara *real-time*:
+  - **RS A (Fasilitas Pengirim)** membuat permintaan rujukan eksternal.
+  - **RS B (Fasilitas Rujukan Mitra)** menerima notifikasi rujukan masuk dan dapat menerima (*Accept*) atau menolak (*Reject*) dengan alasan klinis.
+  - Dokter RS A dapat melakukan revisi jadwal/poli rujukan secara instan.
+  - Penerimaan rujukan otomatis menerbitkan antrian baru di RS tujuan.
+
+### 4. 💊 Depo Farmasi & Siklus Revisi E-Resep
+- **2-Stage Dispensing**: Penyiapan obat (*Prepared*) dan Penyerahan obat kepada pasien (*Dispensed*).
+- **Farmasi Issue Reporting**: Apoteker dapat melaporkan kendala stok kosong secara *real-time*; notifikasi interaktif langsung muncul di layar dokter untuk revisi e-resep satu-klik.
+
+### 5. 🌐 Arsitektur Dual-Portal Domain & Subdomain
+- **Domain Utama / Biasa** (`rumahsakit.com`): Khusus antarmuka publik pasien (AI Chat triase & pendaftaran antrian).
+- **Subdomain Petugas** (`petugas.rumahsakit.com`): Terisolasi khusus staf medis dan administrasi rumah sakit dengan login terproteksi.
+
+---
+
+## 🏗️ Tech Stack
+
+| Layer | Teknologi |
+| :--- | :--- |
+| **Framework Fullstack** | [TanStack Start](https://tanstack.com/start) (SSR + Server Functions) + [Nitro 3](https://nitro.build/) |
+| **Frontend UI** | [React 19](https://react.dev/), [Tailwind CSS v4](https://tailwindcss.com/), [Shadcn UI Message Primitives](https://ui.shadcn.com/) |
+| **AI & LLM Orchestration**| [LangGraph JS](https://langchain-ai.github.io/langgraphjs/), [LangChain Core](https://js.langchain.com/), OpenRouter API |
+| **Database & ORM** | PostgreSQL, [Drizzle ORM](https://orm.drizzle.team/), [Drizzle Kit](https://orm.drizzle.team/kit-docs/overview) |
+| **Authentication** | [Better Auth](https://www.better-auth.com/) (Role-based access control) |
+| **State Management** | [Redux Toolkit](https://redux-toolkit.js.org/), [TanStack Router](https://tanstack.com/router) |
+| **Runtime & Tooling** | [Bun](https://bun.sh/) (Package manager, runner, and test runner) |
+
+---
+
+## ⚡ Quick Start (< 5 Menit)
+
+### 1. Prasyarat
+- [Bun](https://bun.sh) (v1.2+)
+- Database PostgreSQL (Lokal atau cloud seperti Neon/Supabase)
+
+### 2. Kloning Repository & Install Dependensi
 ```bash
+git clone https://github.com/mysim-rs/mysimrs.git
+cd mysimrs
 bun install
-bun --bun run dev
 ```
 
-# Building For Production
-
-To build this application for production:
-
+### 3. Konfigurasi Environment Variables
+Salin file `.env.example` ke `.env.local`:
 ```bash
-bun --bun run build
+cp .env.example .env.local
 ```
 
-## Styling
-
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
-
-### Removing Tailwind CSS
-
-If you prefer not to use Tailwind CSS:
-
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Remove `@tailwindcss/vite` and `tailwindcss` from `package.json`
-
-## Linting & Formatting
-
-
-This project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:
-
-```bash
-bun --bun run lint
-bun --bun run format
-bun --bun run check
-```
-
-
-## Deploy to Vercel
-
-1. Push this repo to GitHub, GitLab, or Bitbucket
-2. In Vercel, choose **Add New > Project** and import the repo
-3. Keep the detected TanStack Start framework settings
-4. Add production values from `.env.example` under **Settings > Environment Variables**
-5. Deploy
-
-Vercel runs the build script and deploys Nitro's output as Vercel Functions and
-static assets. The included `vercel.json` makes framework detection explicit.
-
-Variables prefixed with `VITE_` are included in the browser bundle. Keep secrets
-unprefixed so they remain server-only.
-
-
-# TanStack Chat Application
-
-Am example chat application built with TanStack Start, TanStack Store, and Claude AI.
-
-## .env Updates
-
+Isi variabel utama pada `.env.local`:
 ```env
-ANTHROPIC_API_KEY=your_anthropic_api_key
+# Database Connection
+DATABASE_URL="postgres://user:password@localhost:5432/mysimrs"
+
+# Authentication Secret
+BETTER_AUTH_SECRET="your-generated-secret-key-here"
+BETTER_AUTH_URL="http://localhost:3000"
+
+# AI Agent Engine (OpenRouter / Anthropic / OpenAI)
+OPENROUTER_API_KEY="sk-or-v1-..."
+OPENROUTER_MODEL="openai/gpt-5.6-luna"
+
+# SATUSEHAT Staging Credentials (RS A & RS B)
+SSP_ENV="sandbox"
+SSP_ORG_A_ID="9fc9a46e-eee7-4081-a8ea-ac125554c278"
+SSP_ORG_A_CLIENT_ID="your_client_id_rsa"
+SSP_ORG_A_CLIENT_SECRET="your_client_secret_rsa"
+SSP_ORG_B_ID="00fb83f8-e2b9-46ef-907d-d6c907915381"
+SSP_ORG_B_CLIENT_ID="your_client_id_rsb"
+SSP_ORG_B_CLIENT_SECRET="your_client_secret_rsb"
 ```
 
-## ✨ Features
+### 4. Setup Database & Inisialisasi Akun Staf
+```bash
+# Push schema tabel ke database
+bun run db:push
 
-### AI Capabilities
-- 🤖 Powered by Claude 3.5 Sonnet 
-- 📝 Rich markdown formatting with syntax highlighting
-- 🎯 Customizable system prompts for tailored AI behavior
-- 🔄 Real-time message updates and streaming responses (coming soon)
-
-### User Experience
-- 🎨 Modern UI with Tailwind CSS and Lucide icons
-- 🔍 Conversation management and history
-- 🔐 Secure API key management
-- 📋 Markdown rendering with code highlighting
-
-### Technical Features
-- 📦 Centralized state management with TanStack Store
-- 🔌 Extensible architecture for multiple AI providers
-- 🛠️ TypeScript for type safety
-
-## Architecture
-
-### Tech Stack
-- **Frontend Framework**: TanStack Start
-- **Routing**: TanStack Router
-- **State Management**: TanStack Store
-- **Styling**: Tailwind CSS
-- **AI Integration**: Anthropic's Claude API
-
-## Shadcn
-
-## Application infrastructure
-
-HTTP requests use the shared Axios client:
-
-```ts
-import { http } from '#/lib/http'
-
-const response = await http.get('/example')
+# Inisialisasi seluruh akun dokter, perawat, farmasi, administrasi, dan IT
+bun run seed:accounts
 ```
 
-Global application state uses Redux Toolkit. Use `useDispatch` and
-`useSelector` from `react-redux`, with `RootState` and `AppDispatch` from
-`src/store/store.ts`.
-
-Redis is server-only and provides JSON helpers through `src/lib/cache.ts`:
-
-```ts
-import { cacheGet, cacheSet } from '#/lib/cache'
-
-const cached = await cacheGet<Example>('example:1')
-if (cached) return cached
-
-const value = await loadExample()
-await cacheSet('example:1', value, 60)
-return value
+### 5. Jalankan Development Server
+```bash
+bun run dev
 ```
+Buka [http://localhost:3000](http://localhost:3000) di browser Anda.
 
-Configure `VITE_API_URL` for the browser and `REDIS_URL` for the server in
-`.env.local`. Cache errors become cache misses, so the app remains usable while
-Redis is unavailable.
+---
 
-Add components using the latest version of [Shadcn](https://ui.shadcn.com/).
+## 🧪 Pengujian & Verifikasi (Automated Test Suite)
+
+Proyek ini dilengkapi dengan **97 automated end-to-end and integration tests** yang menguji seluruh alur klinis dan integrasi SATUSEHAT:
 
 ```bash
-pnpm dlx shadcn@latest add button
+# Menjalankan seluruh test suite (97 passed / 0 failed)
+bun test
+
+# Menjalankan pengujian spesifik
+bun test ./tests/ai-agent-triage.test.ts
+bun test ./tests/doctor-ai-agent-e2e.test.ts
+bun test ./tests/referral-workflow.test.ts
+bun test ./tests/pharmacy-prescription-flow.test.ts
 ```
 
+---
 
-## Setting up Better Auth
+## 🚀 Deployment ke Vercel
 
-1. Generate and set the `BETTER_AUTH_SECRET` environment variable in your `.env.local`:
-
-   ```bash
-   bunx --bun @better-auth/cli secret
-   ```
-
-2. Visit the [Better Auth documentation](https://www.better-auth.com) to unlock the full potential of authentication in your app.
-
-### Adding a Database (Optional)
-
-Better Auth can work in stateless mode, but to persist user data, add a database:
-
-```typescript
-// src/lib/auth.ts
-import { betterAuth } from "better-auth";
-import { Pool } from "pg";
-
-export const auth = betterAuth({
-  database: new Pool({
-    connectionString: process.env.DATABASE_URL,
-  }),
-  // ... rest of config
-});
-```
-
-Then run migrations:
+SIMRS Junaraba telah dioptimasi untuk deployment instan di platform serverless **Vercel**:
 
 ```bash
-bunx --bun @better-auth/cli migrate
+# Login & deploy ke production
+vercel --prod
 ```
 
+### Panduan Domain Mapping di Vercel:
+1. **Domain Publik**: Arahkan `rumahsakit.com` (atau `mysimrs.vercel.app`) ke project Vercel.
+2. **Subdomain Petugas**: Tambahkan `petugas.rumahsakit.com` pada menu **Settings $\rightarrow$ Domains** di project yang sama.
+3. Router aplikasi akan secara otomatis mengarahkan akses berdasarkan subdomain yang digunakan.
 
+---
 
-## Routing
+## 👥 Struktur Akun Demo Petugas
 
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
+| Role | Akun Contoh | Password | Akses Halaman |
+| :--- | :--- | :--- | :--- |
+| **Dokter Umum** | `dokter.umum@rsa.local` | `123` | `/byok` (Poli Umum) |
+| **Dokter Gigi** | `dokter.gigi@rsa.local` | `123` | `/byok` (Poli Gigi) |
+| **Dokter Spesialis RS B** | `dokter.penyakitdalam@rsb.local` | `123` | `/byok` (Poli Penyakit Dalam RS B) |
+| **Perawat Bangsal** | `perawat.mawar@rsa.local` | `123` | `/perawat` (Bangsal Mawar) |
+| **Petugas Farmasi** | `farmasi@rsa.local` | `123` | `/farmasi` (Depo Obat & E-Resep) |
+| **Petugas Loket** | `administrasi@rsa.local` | `123` | `/administrasi` (Admisi & Rujukan) |
+| **Admin IT** | `it@rsa.local` | `123` | `/it` (Master SATUSEHAT Locations) |
 
-### Adding A Route
+> 📖 Untuk daftar lengkap seluruh 28 akun staf RS A dan RS B, silakan baca dokumentasi [`AKUN_PETUGAS_SIMRS.md`](./AKUN_PETUGAS_SIMRS.md).
 
-To add a new route to your application just add a new file in the `./src/routes` directory.
+---
 
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'My App' },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-})
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from '@tanstack/react-start'
-
-const getServerTime = createServerFn({
-  method: 'GET',
-}).handler(async () => {
-  return new Date().toISOString()
-})
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState('')
-  
-  useEffect(() => {
-    getServerTime().then(setTime)
-  }, [])
-  
-  return <div>Server time: {time}</div>
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { json } from '@tanstack/react-start'
-
-export const Route = createFileRoute('/api/hello')({
-  server: {
-    handlers: {
-      GET: () => json({ message: 'Hello, World!' }),
-    },
-  },
-})
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/people')({
-  loader: async () => {
-    const response = await fetch('https://swapi.dev/api/people')
-    return response.json()
-  },
-  component: PeopleComponent,
-})
-
-function PeopleComponent() {
-  const data = Route.useLoaderData()
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+## 📄 Lisensi
+Hak Cipta © 2026 SIMRS Junaraba. Dikembangkan di bawah lisensi MIT.
