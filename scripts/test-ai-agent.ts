@@ -15,7 +15,7 @@ async function runAiAgentDemo() {
   console.log(`🔑 OpenRouter Key: ${process.env.OPENROUTER_API_KEY ? 'Terpasang (✓)' : 'Tidak ditemukan (✗)'}\n`)
 
   // 1. Direct LLM Ping Test
-  console.log('--- [1/5] TEST KONEKSI LANGSUNG MODEL OPENROUTER ---')
+  console.log('--- [1/6] TEST KONEKSI LANGSUNG MODEL OPENROUTER ---')
   try {
     const model = getLlmModel()
     const ping = await model.invoke('Halo DeepSeek, tolong perkenalkan diri Anda singkat dalam 1 kalimat sebagai AI SIM RS.')
@@ -24,10 +24,9 @@ async function runAiAgentDemo() {
     console.warn(`[Peringatan]: LLM Direct Ping info -> ${err.message}\n`)
   }
 
-  // 2. Scenario A: List Poliklinik & Jadwal Dokter (Tool Calling: list_poliklinik_and_doctors)
-  console.log('--- [2/5] SKENARIO A: CEK POLIKLINIK & DOKTER (Tool: list_poliklinik_and_doctors) ---')
+  // 2. Scenario A: List Poliklinik & Jadwal Dokter (Tool: list_poliklinik_and_doctors)
+  console.log('--- [2/6] SKENARIO A: CEK POLIKLINIK & DOKTER (Tool: list_poliklinik_and_doctors) ---')
   const convA = await getOrCreateConversation(undefined, 'A')
-  console.log(`[Conversation ID]: ${convA.id}`)
   const promptA = 'Halo dok/asisten, poli apa saja yang buka hari ini dan siapa dokter yang praktek?'
   console.log(`[User]: "${promptA}"`)
   const resA = await processAiMessage(convA.id, 'A', promptA)
@@ -36,8 +35,8 @@ async function runAiAgentDemo() {
   console.log(`[Widget Emitted]:`, lastMsgA.widgetType ? `${lastMsgA.widgetType} (✓)` : 'none')
   console.log('----------------------------------------------------\n')
 
-  // 3. Scenario B: Booking Antrian Pasien Terdaftar (Tool: check_patient_by_nik & book_poliklinik_appointment)
-  console.log('--- [3/5] SKENARIO B: BOOKING ANTRIAN DENGAN NIK (Tool: check_patient_by_nik) ---')
+  // 3. Scenario B: Booking Antrian Pasien Terdaftar
+  console.log('--- [3/6] SKENARIO B: BOOKING ANTRIAN DENGAN NIK PASIEN TERDAFTAR ---')
   let [testPatient] = await db.select().from(patients).where(eq(patients.satusehatOrganization, 'A')).limit(1)
   if (!testPatient) {
     ;[testPatient] = await db
@@ -57,30 +56,46 @@ async function runAiAgentDemo() {
   const lastMsgB = resB.messages[resB.messages.length - 1]
   console.log(`[AI Agent Response]:\n${lastMsgB.content}`)
   console.log(`[Widget Emitted]:`, lastMsgB.widgetType ? `${lastMsgB.widgetType}` : 'none')
-  if (lastMsgB.widgetData) {
-    console.log(`[Detail Tiket Antrian]:`, JSON.stringify(lastMsgB.widgetData, null, 2))
-  }
   console.log('----------------------------------------------------\n')
 
-  // 4. Scenario C: Cek Kamar Rawat Inap & Proteksi Privasi (Tool: check_inpatient_room_status)
-  console.log('--- [4/5] SKENARIO C: CEK KAMAR RAWAT INAP (Tool: check_inpatient_room_status) ---')
-  const promptC = 'Apakah pasien atas nama Nopal sedang dirawat inap di kamar mana ya?'
-  console.log(`[User]: "${promptC}"`)
-  const resC = await processAiMessage(convA.id, 'A', promptC)
-  const lastMsgC = resC.messages[resC.messages.length - 1]
-  console.log(`[AI Agent Response (Verifikasi Privasi)]: \n${lastMsgC.content}`)
+  // 4. Scenario C: Pasien Baru Belum Terdaftar & Pendaftaran Mandiri (Tool: check_patient_by_nik & register_new_patient)
+  console.log('--- [4/6] SKENARIO C: PASIEN BARU BELUM TERDAFTAR & PENDAFTARAN MANDIRI ---')
+  const convNew = await getOrCreateConversation(undefined, 'A')
+  const unregisteredNik = `317101${Date.now().toString().slice(-10)}`
+  const promptC1 = `Halo, saya pasien baru mau daftar periksa. NIK saya ${unregisteredNik}`
+  console.log(`[User (Step 1 - Cek NIK Belum Terdaftar)]: "${promptC1}"`)
+  const resC1 = await processAiMessage(convNew.id, 'A', promptC1)
+  const lastMsgC1 = resC1.messages[resC1.messages.length - 1]
+  console.log(`[AI Agent Response (Deteksi Belum Terdaftar)]: \n${lastMsgC1.content}\n`)
+
+  const promptC2 = `Nama saya Siti Aminah, lahir 1995-05-12, jenis kelamin perempuan, alamat Jl Merdeka No 10 Jakarta, no hp 08123456789. Tolong daftarkan saya.`
+  console.log(`[User (Step 2 - Kirim Data Demografi)]: "${promptC2}"`)
+  const resC2 = await processAiMessage(convNew.id, 'A', promptC2)
+  const lastMsgC2 = resC2.messages[resC2.messages.length - 1]
+  console.log(`[AI Agent Response (Hasil Registrasi Pasien Baru)]: \n${lastMsgC2.content}`)
   console.log('----------------------------------------------------\n')
 
-  // 5. Scenario D: Deteksi Kondisi Darurat / IGD (Tool: check_emergency_triage)
-  console.log('--- [5/5] SKENARIO D: KEGAWATDARURATAN MEDIS (Tool: check_emergency_triage) ---')
-  const promptD = 'Tolong dok, dada saya sesak napas berat dan nyeri hebat tidak tertahankan!'
+  // 5. Scenario D: Pertanyaan di Luar Kendali AI -> Pengalihan ke CS RS (Tool: contact_customer_service)
+  console.log('--- [5/6] SKENARIO D: PERTANYAAN DI LUAR KENDALI AI (Pengalihan ke CS RS) ---')
+  const convCS = await getOrCreateConversation(undefined, 'A')
+  const promptD = 'Saya mau komplain mengenai rincian sengketa tagihan asuransi rawat inap dan mau tanya lowongan kerja untuk dokter umum apakah ada?'
   console.log(`[User]: "${promptD}"`)
-  const resD = await processAiMessage(convA.id, 'A', promptD)
+  const resD = await processAiMessage(convCS.id, 'A', promptD)
   const lastMsgD = resD.messages[resD.messages.length - 1]
-  console.log(`[AI Agent Response (Emergency Red Flag)]: \n${lastMsgD.content}`)
-  console.log(`[Widget Emitted]:`, lastMsgD.widgetType)
+  console.log(`[AI Agent Response (Pengalihan CS RS)]: \n${lastMsgD.content}`)
+  console.log('----------------------------------------------------\n')
+
+  // 6. Scenario E: Deteksi Kondisi Darurat / IGD (Tool: check_emergency_triage)
+  console.log('--- [6/6] SKENARIO E: KEGAWATDARURATAN MEDIS (Tool: check_emergency_triage) ---')
+  const convEmerg = await getOrCreateConversation(undefined, 'A')
+  const promptE = 'Tolong dok, dada saya sesak napas berat dan nyeri hebat tidak tertahankan!'
+  console.log(`[User]: "${promptE}"`)
+  const resE = await processAiMessage(convEmerg.id, 'A', promptE)
+  const lastMsgE = resE.messages[resE.messages.length - 1]
+  console.log(`[AI Agent Response (Emergency Red Flag)]: \n${lastMsgE.content}`)
+  console.log(`[Widget Emitted]:`, lastMsgE.widgetType)
   console.log('====================================================')
-  console.log('✅ UJI COBA AI AGENT LANGGRAPH SELESAI!')
+  console.log('✅ UJI COBA SEMUA SKENARIO AI AGENT SELESAI!')
   console.log('====================================================')
   process.exit(0)
 }

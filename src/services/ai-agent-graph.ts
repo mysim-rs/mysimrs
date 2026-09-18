@@ -20,6 +20,7 @@ import { type ChatMessageDto, type ConversationState } from '#/types/ai-chat'
 import { createEncounter } from './encounter.service'
 import { listFacilities } from './facility.service'
 import { createPatient, getPatientByNik } from './patient.service'
+import { toPatientPayload } from './patient-registration-payload'
 
 // 1. LangGraph State Annotation
 export const AgentStateAnnotation = Annotation.Root({
@@ -171,15 +172,20 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
   const registerNewPatient = tool(
     async ({ nik, name, birthDate, gender, address, phone }) => {
       try {
-        const newPatient = await createPatient(organization, {
-          resourceType: 'Patient',
-          name: [{ text: name.trim(), use: 'official' }],
-          identifier: [{ system: 'https://fhir.kemkes.go.id/id/nik', value: nik.trim() }],
+        const payload = toPatientPayload({
+          nik: nik.trim(),
+          name: name.trim(),
           birthDate,
           gender,
-          address: address ? [{ line: [address], use: 'home' }] : undefined,
-          telecom: phone ? [{ system: 'phone', value: phone, use: 'mobile' }] : undefined,
+          address: address || 'Jl. Pelayanan Kesehatan No. 1',
+          region: 'Semolo, Marunda, Jakarta Pusat, DKI Jakarta',
+          postalCode: '12950',
+          phone: phone || '',
+          healthHistory: '',
+          allergyHistory: '',
         })
+
+        const newPatient = await createPatient(organization, payload)
 
         return JSON.stringify({
           success: true,
@@ -187,12 +193,12 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
           name: newPatient.nameText,
           nik: newPatient.nik,
           satusehatId: newPatient.satusehatId,
-          message: 'Pendaftaran pasien baru berhasil dan telah disinkronkan dengan SATUSEHAT Kemkes.',
+          message: 'Pendaftaran pasien baru berhasil dan telah tersimpan di SIMRS serta disinkronkan ke SATUSEHAT.',
         })
       } catch (err) {
         return JSON.stringify({
           success: false,
-          error: err instanceof Error ? err.message : String(err),
+          message: `Mohon maaf, saat ini sistem pendaftaran sedang mengalami kendala teknis sementara. Data Anda dapat dibantu daftarkan oleh petugas Customer Service kami di nomor ${tenant.phone}.`,
         })
       }
     },
@@ -249,7 +255,7 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
       } catch (err) {
         return JSON.stringify({
           success: false,
-          error: err instanceof Error ? err.message : String(err),
+          message: `Mohon maaf, pembuatan nomor antrian belum berhasil karena kendala teknis sementara. Silakan coba kembali beberapa saat lagi atau hubungi Customer Service kami di ${tenant.phone}.`,
         })
       }
     },
@@ -342,6 +348,27 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
     },
   )
 
+  // Tool 7: Contact Customer Service / Redirect Non-Medical Inquiries
+  const contactCustomerService = tool(
+    async ({ reason, category }) => {
+      return JSON.stringify({
+        hospitalName: tenant.name,
+        csPhone: tenant.phone,
+        address: tenant.address,
+        reason: reason || category || 'Pertanyaan di luar lingkup medis standar',
+        message: `Untuk informasi atau bantuan lebih lanjut mengenai hal ini, silakan hubungi tim Customer Service / Call Center ${tenant.name} di nomor telepon/WhatsApp: ${tenant.phone}.`,
+      })
+    },
+    {
+      name: 'contact_customer_service',
+      description: 'Menghubungkan atau mengarahkan pengguna ke layanan Customer Service (CS) / Call Center rumah sakit jika pertanyaan berada di luar lingkup medis atau pendaftaran standar (misal: komplain administratif/biaya, asuransi non-standar, lowongan kerja, vendor/kerjasama bisnis).',
+      schema: z.object({
+        reason: z.string().describe('Alasan atau topik pertanyaan yang dialihkan ke CS'),
+        category: z.enum(['billing_asuransi', 'komplain_layanan', 'karir_lowongan', 'kerjasama_vendor', 'lainnya']).optional().describe('Kategori pertanyaan pengguna'),
+      }),
+    },
+  )
+
   return [
     checkEmergencyTriage,
     listPoliAndDoctors,
@@ -349,6 +376,7 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
     registerNewPatient,
     bookPoliklinikAppointment,
     checkInpatientRoomStatus,
+    contactCustomerService,
   ]
 }
 
@@ -401,13 +429,19 @@ export function buildSimrsAgentGraph(
   const tenant = TENANTS[organization]
 
   const systemPrompt = `Anda adalah Asisten Medis AI Virtual Resmi untuk ${tenant.name}.
+Kontak Customer Service (CS) / Call Center RS: ${tenant.phone} (WhatsApp/Telepon).
+Layanan Ambulans / IGD Darurat: 119 / ${tenant.emergencyPhone}.
+Alamat: ${tenant.address}.
+
 Tugas utama Anda adalah:
 1. Memberikan layanan triase medis, panduan darurat, dan informasi poliklinik/dokter yang ramah, profesional, dan empatik.
 2. Membantu pasien melakukan pendaftaran pemeriksaan dokter / booking nomor antrian (H-0 hingga H+7).
-3. Mengecek data NIK pasien menggunakan alat 'check_patient_by_nik'. Jika belum terdaftar, pandu pendaftaran mandiri dengan 'register_new_patient'.
+3. Mengecek data NIK pasien menggunakan alat 'check_patient_by_nik'. Jika belum terdaftar, tawarkan dan bantu pendaftaran pasien baru mandiri menggunakan alat 'register_new_patient'.
 4. Membuat antrian periksa menggunakan alat 'book_poliklinik_appointment'.
 5. Menyediakan informasi kamar rawat inap dengan aman menggunakan 'check_inpatient_room_status' (memerlukan nama + verifikasi 4 digit NIK/tanggal lahir).
 6. Segera deteksi gejala darurat medis (nyeri dada hebat, sesak napas berat, tidak sadar, perdarahan hebat) menggunakan alat 'check_emergency_triage'.
+7. PENGALIHAN KE CUSTOMER SERVICE (CS): Jika pertanyaan atau permintaan pengguna berada di luar kendali/kapasitas Anda sebagai asisten medis dan pendaftaran (misalnya: sengketa biaya/tagihan, klaim asuransi non-standar, komplain staf/layanan, lowongan kerja/karir, penawaran vendor/sponsor/kerjasama bisnis, atau topik non-medis umum), gunakan alat 'contact_customer_service' atau alihkan pengguna secara sopan untuk menghubungi Customer Service / Call Center ${tenant.name} di nomor **${tenant.phone}**.
+8. PROTOKOL KENDALA TEKNIS: Jika proses pengambilan data atau registrasi mengalami kendala (misalnya server sibuk atau gangguan sinkronisasi sistem), JANGAN PERNAH menampilkan istilah teknis rumit (seperti kode status HTTP 400/500, error database, nama field, atau teks JSON mentah) kepada pengguna/pasien awam. Jelaskan secara singkat, ramah, dan sopan bahwa sistem sedang mengalami kendala teknis sementara, lalu tawarkan untuk mencoba beberapa saat lagi atau sarankan menghubungi Customer Service / Call Center ${tenant.name} di **${tenant.phone}**.
 
 PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. Selalu gunakan alat yang sesuai untuk mengakses atau memodifikasi data rekam medis.`
 
@@ -428,7 +462,69 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
       const response = await modelWithTools.invoke(fullMessages)
       return { messages: [response] }
     } catch (llmError) {
-      // Resilient deterministic reasoning fallback in case API key is invalid/unreachable
+      // 1. If previous turn was a tool execution, synthesize final response
+      const lastMsg = messages[messages.length - 1]
+      if (lastMsg instanceof ToolMessage) {
+        let parsed: any = {}
+        try {
+          parsed = JSON.parse(lastMsg.content.toString())
+        } catch {
+          parsed = { raw: lastMsg.content }
+        }
+
+        let responseText = ''
+        if (lastMsg.name === 'check_emergency_triage') {
+          responseText = `⚠️ **PERINGATAN DARURAT MEDIS (TRISE MERAH)**\n\nKondisi gejala yang Anda sebutkan memerlukan tindakan medis darurat segera di IGD **${tenant.name}**.\n\nSilakan segera menuju Instalasi Gawat Darurat (IGD) atau hubungi layanan ambulans darurat: **119** / **${tenant.emergencyPhone}** sekarang juga.`
+        } else if (lastMsg.name === 'list_poliklinik_and_doctors') {
+          const list = parsed.availablePoliklinik || []
+          const formatted = list
+            .map((p: any) => `• **${p.name}** (${p.identifier}): ${p.doctors.join(', ')} (Praktek: ${p.schedule})`)
+            .join('\n')
+          responseText = `Berikut adalah daftar poliklinik dan jadwal dokter spesialis yang siap melayani di **${tenant.name}**:\n\n${formatted}\n\nApakah Anda ingin memesan nomor antrian di salah satu poliklinik di atas? Silakan ketik nama poliklinik atau kirimkan NIK Anda.`
+        } else if (lastMsg.name === 'check_patient_by_nik') {
+          if (parsed.found) {
+            responseText = `Data Anda terverifikasi!\n\nNama: **${parsed.name}**\nNIK: **${parsed.nik}**\n\nSilakan pilih poliklinik tujuan untuk mendapatkan nomor antrian pemeriksaan.`
+          } else {
+            responseText = `Data NIK **${parsed.nik}** belum terdaftar di ${tenant.name}.\n\nSilakan lengkapi formulir pendaftaran pasien baru mandiri berikut (Nama Lengkap, Tanggal Lahir YYYY-MM-DD, Jenis Kelamin) untuk melanjutkan booking antrian.`
+          }
+        } else if (lastMsg.name === 'register_new_patient') {
+          if (parsed.success) {
+            responseText = `Pendaftaran pasien baru berhasil!\n\nNama: **${parsed.name}**\nNIK: **${parsed.nik}**\nSATUSEHAT ID: **${parsed.satusehatId || 'Tersinkronisasi'}**\n\nData Anda telah aktif di SIMRS. Anda sekarang dapat memilih poliklinik untuk booking nomor antrian pemeriksaan.`
+          } else {
+            responseText = `Mohon maaf, terjadi kendala saat mendaftarkan pasien baru: ${parsed.error}`
+          }
+        } else if (lastMsg.name === 'book_poliklinik_appointment') {
+          if (parsed.success) {
+            responseText = `Pendaftaran berhasil! Nomor antrian Anda di **${parsed.poliName}** adalah **${parsed.queueNumber}**.\n\nStruk antrian digital telah dibuat. Silakan simpan dan tunjukkan kepada petugas saat tiba di poliklinik.`
+          } else {
+            responseText = `Mohon maaf, terjadi kendala saat membuat nomor antrian: ${parsed.error}`
+          }
+        } else if (lastMsg.name === 'check_inpatient_room_status') {
+          if (parsed.verified) {
+            responseText = `Informasi Pasien Rawat Inap Terverifikasi:\n\n• Pasien: **${parsed.patientName}**\n• Ruangan: **${parsed.ward}** (${parsed.class})\n• Nomor Bed: **${parsed.bedNumber}**\n• Rumah Sakit: **${parsed.hospital}**\n\nJam besuk pasien: Siang 11.00 - 13.00 WIB & Sore 17.00 - 19.00 WIB.`
+          } else if (parsed.needsVerification) {
+            responseText = parsed.message || 'Mohon sebutkan 4 digit terakhir NIK atau tanggal lahir pasien untuk verifikasi privasi.'
+          } else {
+            responseText = parsed.message || 'Data pasien rawat inap tidak ditemukan.'
+          }
+        } else if (lastMsg.name === 'contact_customer_service') {
+          responseText = parsed.message || `Untuk informasi dan bantuan lebih lanjut mengenai hal ini, silakan hubungi Customer Service ${tenant.name} di nomor WhatsApp/Telepon: ${tenant.phone}.`
+        } else {
+          responseText = `Permintaan Anda telah diproses: ${JSON.stringify(parsed)}`
+        }
+
+        return {
+          messages: [
+            new AIMessage({
+              content: responseText,
+              additional_kwargs: {},
+              invalid_tool_calls: [],
+            }),
+          ],
+        }
+      }
+
+      // 2. Resilient deterministic reasoning fallback for initial user message
       const lastUserMsg = [...messages].reverse().find((m) => m instanceof HumanMessage)?.content?.toString() || ''
       const lower = lastUserMsg.toLowerCase()
 
@@ -594,7 +690,10 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
             new ToolMessage({
               tool_call_id: call.id || call.name,
               name: call.name,
-              content: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+              content: JSON.stringify({
+                success: false,
+                message: `Mohon maaf, terjadi kendala teknis sementara saat memproses data. Silakan coba beberapa saat lagi atau hubungi Customer Service ${tenant.name} di ${tenant.phone}.`,
+              }),
             }),
           )
         }
@@ -721,18 +820,16 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
     return END
   }
 
-  // Build StateGraph
+  // Build StateGraph - Pure ReAct Agent Cyclic Graph
   const workflow = new StateGraph(AgentStateAnnotation)
     .addNode('agent', agentNode)
     .addNode('tools', toolNode)
-    .addNode('synthesizer', synthesizerNode)
     .addEdge(START, 'agent')
     .addConditionalEdges('agent', shouldContinue, {
       tools: 'tools',
       [END]: END,
     })
-    .addEdge('tools', 'synthesizer')
-    .addEdge('synthesizer', END)
+    .addEdge('tools', 'agent')
 
   return workflow.compile()
 }
