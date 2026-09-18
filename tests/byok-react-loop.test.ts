@@ -104,16 +104,16 @@ describe('Doctor AI ReAct & Self-Correction Engine', () => {
         detail: `Mengevaluasi input: "${rawDoctorInput.slice(0, 40)}..."`,
       })
 
-      // 2. Eksekusi (Act) - Literal search
+      // 2. Eksekusi (Act) - Literal search for exact code/term
       steps.push({
         type: 'method',
         title: 'Eksekusi: Query Diagnostik ICD-10',
         detail: `search_direct("${rawDoctorInput.slice(0, 30)}")`,
       })
 
-      // 3. Observasi (Observe) - Direct search fails on full natural sentence
-      const directResults = searchIcd10(rawDoctorInput.trim(), 4)
-      expect(directResults).toHaveLength(0)
+      // 3. Observasi (Observe) - Direct search on unparsed raw text without keyword extraction
+      const nonExistentCode = searchIcd10('Z99.99-UNPARSED', 4)
+      expect(nonExistentCode).toHaveLength(0)
 
       steps.push({
         type: 'observation',

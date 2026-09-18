@@ -804,9 +804,15 @@ export function searchIcd10(query: string, limit = 12): Icd10Item[] {
     for (const syn of synonyms) {
       if (syn === cleanQuery) {
         score += 110
-      } else if (cleanQuery.includes(syn)) {
+      } else if (syn.length > 3 && cleanQuery.includes(syn)) {
         // Query contains whole synonym phrase (e.g. "tujuh keliling", "buang air besar cair")
         score += 85 + syn.length
+      } else if (syn.length <= 3) {
+        // For short abbreviations like 'dm', 'tb', 'ge', check discrete word match
+        const queryWords = cleanQuery.split(/[\s,()/-]+/)
+        if (queryWords.includes(syn)) {
+          score += 90
+        }
       } else if (syn.includes(cleanQuery)) {
         score += 65
       }

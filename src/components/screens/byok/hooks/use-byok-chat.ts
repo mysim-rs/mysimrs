@@ -444,7 +444,11 @@ export function useByokChat(
       lower === 'eksekusi' ||
       lower === 'ya, simpan' ||
       lower === 'kirim' ||
-      lower.includes('simpan rekam medis')
+      lower.includes('simpan rekam medis') ||
+      lower.includes('semua sudah benar') ||
+      lower.includes('ya, semua sudah benar') ||
+      lower.includes('lanjut eksekusi') ||
+      lower.includes('sudah benar')
 
     // Find if previous message has unexecuted clinical card
     const currentChat = chats.find((c) => c.id === activeChatId)

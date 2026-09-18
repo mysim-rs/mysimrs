@@ -702,6 +702,7 @@ export function buildDoctorAiGraph() {
   }
 
   // Node 6: Sintesis SOAP Card & Senior Peer Doctor Response
+  // Node 6: Sintesis SOAP Card & Senior Peer Doctor Response
   const synthesisNode = async (state: DoctorAgentStateType) => {
     const lastMsg = state.messages[state.messages.length - 1]
     const text = (lastMsg?.content as string) || ''
@@ -719,75 +720,348 @@ export function buildDoctorAiGraph() {
     const temperature = tempMatch ? Number(tempMatch[1]) : 36.5
     const respiratoryRate = rrMatch ? Number(rrMatch[1]) : 18
 
-    // Action plan
-    let actionType: ClinicalCardData['actionType'] = 'none'
-    let actionDetails: Record<string, any> = {}
-    let prescriptionText = ''
-
-    if (
-      lower.includes('resep') ||
-      lower.includes('obat') ||
-      lower.includes('tablet') ||
-      lower.includes('syr') ||
-      lower.includes('mg') ||
-      lower.includes('paracetamol') ||
-      lower.includes('amoxicillin')
-    ) {
-      actionType = 'resep_obat'
-      prescriptionText = text
-    } else if (lower.includes('rujuk internal') || lower.includes('konsul')) {
-      actionType = 'rujukan_internal'
-      actionDetails = {
-        targetPoli: lower.includes('anak')
-          ? 'POLI-ANAK'
-          : lower.includes('gigi')
-            ? 'POLI-GIGI'
-            : 'POLI-PENYAKIT-DALAM',
-        referralReason: text,
-      }
-    } else if (
-      lower.includes('rujuk') &&
-      (lower.includes('rs') || lower.includes('eksternal') || lower.includes('sardjito'))
-    ) {
-      actionType = 'rujukan_eksternal'
-      actionDetails = {
-        targetHospital: lower.includes('sardjito')
-          ? 'RSUP Dr. Sardjito'
-          : lower.includes('kariadi')
-            ? 'RSUP Dr. Kariadi'
-            : 'RS B (Fasilitas Rujukan)',
-        targetPoli: 'POLI-PENYAKIT-DALAM',
-        referralReason: text,
-      }
-    } else if (
-      lower.includes('rawat inap') ||
-      lower.includes('opname') ||
-      lower.includes('ranap')
-    ) {
-      actionType = 'rawat_inap'
-      actionDetails = {
-        ward: lower.includes('melati') ? 'Ruang Melati' : 'VIP 1',
-        room: 'Kamar 101',
-      }
-    }
-
     const primaryIcd = state.matchedIcd[0] || {
       code: 'Z00.0',
       name: 'General medical examination',
       nameId: 'Pemeriksaan Medis Umum',
     }
 
-    // Determine if this is the final step of examination
+    // Check intents & disposition stages
+    const isRevision =
+      lower.includes('ubah') ||
+      lower.includes('ganti') ||
+      lower.includes('belum') ||
+      lower.includes('sesuaikan') ||
+      lower.includes('revisi')
+
+    const isPrescriptionInput =
+      lower.includes('resep') ||
+      lower.includes('obat') ||
+      lower.includes('tablet') ||
+      lower.includes('syr') ||
+      lower.includes('mg') ||
+      lower.includes('paracetamol') ||
+      lower.includes('amoxicillin') ||
+      lower.includes('betahistine') ||
+      lower.includes('ibuprofen') ||
+      lower.includes('cefixime')
+
+    const isFarmasi =
+      lower.includes('farmasi') ||
+      lower.includes('apotek') ||
+      lower.includes('depo')
+
+    const isRujukanInternal =
+      lower.includes('rujuk internal') ||
+      lower.includes('rujukan internal') ||
+      lower.includes('konsul internal') ||
+      (lower.includes('rujuk') &&
+        (lower.includes('anak') ||
+          lower.includes('gigi') ||
+          lower.includes('penyakit dalam') ||
+          lower.includes('kebidanan') ||
+          lower.includes('mata')))
+
+    const isRujukanEksternal =
+      lower.includes('rujuk eksternal') ||
+      lower.includes('rujukan eksternal') ||
+      (lower.includes('rujuk') &&
+        (lower.includes('rs') ||
+          lower.includes('rumah sakit') ||
+          lower.includes('sardjito') ||
+          lower.includes('kariadi') ||
+          lower.includes('moewardi')))
+
+    const isRawatInap =
+      lower.includes('rawat inap') ||
+      lower.includes('opname') ||
+      lower.includes('ranap') ||
+      lower.includes('mondok') ||
+      lower.includes('bangsal') ||
+      lower.includes('ruang melati') ||
+      lower.includes('vip')
+
     const isExplicitFinal =
       lower.includes('selesai') ||
       lower.includes('final') ||
       lower.includes('tuntaskan') ||
       lower.includes('simpan') ||
       lower.includes('satusehat') ||
-      lower.includes('ya, simpan')
+      lower.includes('ya, simpan') ||
+      lower.includes('semua sudah benar')
 
-    const hasAction = actionType !== 'none' || prescriptionText.length > 0
-    const isFinalStep = isExplicitFinal || hasAction
+    // Action plan details
+    let actionType: ClinicalCardData['actionType'] = 'none'
+    let actionDetails: Record<string, any> = {}
+    let prescriptionText = isPrescriptionInput ? text : ''
+
+    // 1. Revision Step (Doctor requests to change/revise plan)
+    if (isRevision) {
+      const quickReplies: QuickReplyOption[] = [
+        {
+          label: '💊 1. Kirim ke Farmasi (Apotek)',
+          value: 'Kirim resep ke Farmasi & selesaikan pemeriksaan',
+        },
+        {
+          label: '🔄 2. Rujukan Internal Poli',
+          value: 'Rujuk pasien ke Poliklinik Internal',
+        },
+        {
+          label: '🏥 3. Rujukan Eksternal RS',
+          value: 'Rujuk pasien ke Rumah Sakit Rujukan',
+        },
+        {
+          label: '🛏️ 4. Pendaftaran Rawat Inap',
+          value: 'Daftarkan pasien ke Rawat Inap',
+        },
+        {
+          label: '✏️ Ganti Resep Obat',
+          value: 'Resepkan: Paracetamol 500mg 3x1 tablet sesudah makan',
+        },
+      ]
+
+      const finalMessage = new AIMessage({
+        content: `Baik dok, silakan pilih tindakan yang ingin disesuaikan atau ketikkan instruksi perubahan resep/diagnosis baru di bawah:`,
+      })
+
+      return {
+        clinicalCard: null,
+        quickReplies,
+        messages: [finalMessage],
+      }
+    }
+
+    // 2. Doctor requested Rujukan Internal without specific Poli target
+    if (
+      (lower.includes('rujuk') || lower.includes('rujukan internal')) &&
+      !lower.includes('anak') &&
+      !lower.includes('gigi') &&
+      !lower.includes('penyakit dalam') &&
+      !lower.includes('kebidanan') &&
+      !lower.includes('mata') &&
+      !isRujukanEksternal &&
+      !isExplicitFinal
+    ) {
+      const quickReplies: QuickReplyOption[] = [
+        {
+          label: 'Poli Penyakit Dalam',
+          value: 'Rujuk internal ke Poli Penyakit Dalam, selesai',
+        },
+        {
+          label: 'Poli Anak',
+          value: 'Rujuk internal ke Poli Anak, selesai',
+        },
+        {
+          label: 'Poli Gigi',
+          value: 'Rujuk internal ke Poli Gigi, selesai',
+        },
+        {
+          label: 'Poli Kebidanan & Kandungan',
+          value: 'Rujuk internal ke Poli Kebidanan, selesai',
+        },
+      ]
+
+      const finalMessage = new AIMessage({
+        content: `Silakan pilih **Poliklinik Tujuan** untuk Rujukan Internal pasien ini dok:`,
+      })
+
+      return {
+        clinicalCard: null,
+        quickReplies,
+        messages: [finalMessage],
+      }
+    }
+
+    // 3. Doctor requested Rujukan Eksternal without specific Hospital target
+    if (
+      (lower.includes('rujuk eksternal') || lower.includes('rumah sakit') || lower.includes('rs eksternal')) &&
+      !lower.includes('sardjito') &&
+      !lower.includes('kariadi') &&
+      !lower.includes('moewardi') &&
+      !lower.includes('rs b') &&
+      !isExplicitFinal
+    ) {
+      const quickReplies: QuickReplyOption[] = [
+        {
+          label: 'RSUP Dr. Sardjito',
+          value: 'Rujuk eksternal ke RSUP Dr. Sardjito poli penyakit dalam, selesai',
+        },
+        {
+          label: 'RSUP Dr. Kariadi',
+          value: 'Rujuk eksternal ke RSUP Dr. Kariadi, selesai',
+        },
+        {
+          label: 'RSUD Dr. Moewardi',
+          value: 'Rujuk eksternal ke RSUD Dr. Moewardi, selesai',
+        },
+        {
+          label: 'RS B (Fasilitas Rujukan)',
+          value: 'Rujuk eksternal ke RS B, selesai',
+        },
+      ]
+
+      const finalMessage = new AIMessage({
+        content: `Silakan tentukan **Rumah Sakit Rujukan Tujuan** untuk pasien ini dok:`,
+      })
+
+      return {
+        clinicalCard: null,
+        quickReplies,
+        messages: [finalMessage],
+      }
+    }
+
+    // 4. Doctor requested Rawat Inap without specific Ward target
+    if (
+      isRawatInap &&
+      !lower.includes('melati') &&
+      !lower.includes('vip') &&
+      !lower.includes('mawar') &&
+      !lower.includes('kamar') &&
+      !isExplicitFinal
+    ) {
+      const quickReplies: QuickReplyOption[] = [
+        {
+          label: 'Bangsal VIP 1 (Kamar 101)',
+          value: 'Rawat inap di Bangsal VIP 1 Kamar 101, selesai',
+        },
+        {
+          label: 'Ruang Melati (Kamar 202)',
+          value: 'Rawat inap di Ruang Melati Kamar 202, selesai',
+        },
+        {
+          label: 'Ruang Mawar (Kamar 303)',
+          value: 'Rawat inap di Ruang Mawar Kamar 303, selesai',
+        },
+      ]
+
+      const finalMessage = new AIMessage({
+        content: `Silakan pilih **Bangsal / Ruangan Rawat Inap** untuk perawatan pasien ini dok:`,
+      })
+
+      return {
+        clinicalCard: null,
+        quickReplies,
+        messages: [finalMessage],
+      }
+    }
+
+    // 5. Prescription only entered, asking for Disposition Menu
+    if (
+      isPrescriptionInput &&
+      !isFarmasi &&
+      !isRujukanInternal &&
+      !isRujukanEksternal &&
+      !isRawatInap &&
+      !isExplicitFinal
+    ) {
+      const quickReplies: QuickReplyOption[] = [
+        {
+          label: '💊 1. Kirim ke Farmasi (Apotek)',
+          value: 'Kirim resep ke Farmasi & selesaikan pemeriksaan',
+        },
+        {
+          label: '🔄 2. Rujukan Internal Poli',
+          value: 'Rujuk pasien ke Poliklinik Internal',
+        },
+        {
+          label: '🏥 3. Rujukan Eksternal RS',
+          value: 'Rujuk pasien ke Rumah Sakit Rujukan',
+        },
+        {
+          label: '🛏️ 4. Pendaftaran Rawat Inap',
+          value: 'Daftarkan pasien ke Rawat Inap',
+        },
+        {
+          label: '🩺 5. Selesai Rawat Jalan',
+          value: 'Pemeriksaan selesai, simpan rekam medis ke SATUSEHAT',
+        },
+      ]
+
+      const finalMessage = new AIMessage({
+        content: `Resep telah dicatat: \`${text}\`.\n\nUntuk tahap berikutnya, bagaimana disposisi tindakan pasien ini dok?`,
+      })
+
+      return {
+        clinicalCard: null,
+        quickReplies,
+        messages: [finalMessage],
+      }
+    }
+
+    // 6. Final Step Execution & Review Confirmation
+    let dispositionSummary = 'Rawat Jalan Rutin Selesai'
+
+    if (isRujukanInternal) {
+      actionType = 'rujukan_internal'
+      const targetPoli = lower.includes('anak')
+        ? 'POLI-ANAK'
+        : lower.includes('gigi')
+          ? 'POLI-GIGI'
+          : lower.includes('kebidanan')
+            ? 'POLI-KEBIDANAN'
+            : 'POLI-PENYAKIT-DALAM'
+      actionDetails = {
+        targetPoli,
+        referralReason: text,
+      }
+      dispositionSummary = `Rujukan Internal ke ${targetPoli}`
+    } else if (isRujukanEksternal) {
+      actionType = 'rujukan_eksternal'
+      const targetHospital = lower.includes('sardjito')
+        ? 'RSUP Dr. Sardjito'
+        : lower.includes('kariadi')
+          ? 'RSUP Dr. Kariadi'
+          : lower.includes('moewardi')
+            ? 'RSUD Dr. Moewardi'
+            : 'RS B (Fasilitas Rujukan)'
+      actionDetails = {
+        targetHospital,
+        targetPoli: 'POLI-PENYAKIT-DALAM',
+        referralReason: text,
+      }
+      dispositionSummary = `Rujukan Eksternal ke ${targetHospital}`
+    } else if (isRawatInap) {
+      actionType = 'rawat_inap'
+      const ward = lower.includes('melati')
+        ? 'Ruang Melati'
+        : lower.includes('mawar')
+          ? 'Ruang Mawar'
+          : 'VIP 1'
+      actionDetails = {
+        ward,
+        room: lower.includes('202')
+          ? 'Kamar 202'
+          : lower.includes('303')
+            ? 'Kamar 303'
+            : 'Kamar 101',
+      }
+      dispositionSummary = `Rawat Inap di ${ward}`
+    } else if (isFarmasi || isPrescriptionInput) {
+      actionType = 'resep_obat'
+      prescriptionText = prescriptionText || 'Paracetamol 500mg 3x1 tablet sesudah makan'
+      dispositionSummary = 'Kirim E-Resep ke Farmasi (Apotek)'
+    }
+
+    const isFinalStep =
+      isExplicitFinal ||
+      isFarmasi ||
+      (isRujukanInternal &&
+        (lower.includes('poli') ||
+          lower.includes('dalam') ||
+          lower.includes('anak') ||
+          lower.includes('gigi') ||
+          lower.includes('kebidanan'))) ||
+      (isRujukanEksternal &&
+        (lower.includes('rs') ||
+          lower.includes('sardjito') ||
+          lower.includes('kariadi') ||
+          lower.includes('moewardi'))) ||
+      (isRawatInap &&
+        (lower.includes('vip') ||
+          lower.includes('melati') ||
+          lower.includes('mawar') ||
+          lower.includes('kamar')))
 
     let clinicalCard: ClinicalCardData | null = null
     let quickReplies: QuickReplyOption[] = []
@@ -815,45 +1089,49 @@ export function buildDoctorAiGraph() {
 
       quickReplies = [
         {
-          label: '🚀 Ya, Simpan ke SATUSEHAT',
+          label: '🚀 Ya, Semua Sudah Benar (Eksekusi & Simpan ke SATUSEHAT)',
           value: 'Ya, simpan rekam medis ke SATUSEHAT',
         },
-        ...state.matchedIcd.slice(1, 3).map((item) => ({
-          label: `Ganti ICD: ${item.code} (${item.nameId})`,
-          value: `Gunakan diagnosis ${item.nameId} kode ${item.code}`,
-        })),
         {
-          label: 'Tambahkan Resep Obat',
-          value: 'Resepkan: Paracetamol 500mg 3x1 tablet sesudah makan',
+          label: '✏️ Belum, Ubah Rencana Tindakan / Resep',
+          value: 'Ubah rencana tindakan pasien ini',
+        },
+        {
+          label: '✏️ Ganti Diagnosis / ICD-10',
+          value: 'Ubah diagnosis pasien ini',
         },
       ]
 
       finalMessage = new AIMessage({
-        content: `Diagnosis teridentifikasi: **${primaryIcd.nameId}** (\`${primaryIcd.code}\`).\nTanda vital dan rencana terapi telah dirangkum dalam kartu rekam medis di bawah. Silakan konfirmasi untuk disinkronkan ke SATUSEHAT.`,
+        content: `Diagnosis teridentifikasi: **${primaryIcd.nameId}** (\`${primaryIcd.code}\`).\nDisposisi Tindakan: **${dispositionSummary}**.\n\n📋 Seluruh rencana rekam medis telah dirangkum dalam kartu di bawah.\n**Apakah seluruh data di atas sudah benar dan siap dieksekusi dok?**`,
       })
     } else {
       // Intermediate step (anamnesis, konsultasi gejala, observasi klinis)
       quickReplies = [
-        ...state.matchedIcd.slice(1, 3).map((item) => ({
-          label: `Ganti ICD: ${item.code} (${item.nameId})`,
-          value: `Gunakan diagnosis ${item.nameId} kode ${item.code}`,
-        })),
         {
-          label: 'Tambahkan Resep Obat',
+          label: '💊 Resepkan Obat Terapi',
           value: 'Resepkan: Paracetamol 500mg 3x1 tablet sesudah makan',
         },
         {
-          label: 'Rujuk Pasien',
-          value: 'Rujuk pasien ini ke poli spesialis lanjutan',
+          label: '🔄 Rujukan Internal Poli',
+          value: 'Rujuk pasien ke Poliklinik Internal',
         },
         {
-          label: 'Selesaikan & Simpan',
+          label: '🏥 Rujukan Eksternal RS',
+          value: 'Rujuk pasien ke Rumah Sakit Rujukan',
+        },
+        {
+          label: '🛏️ Pendaftaran Rawat Inap',
+          value: 'Daftarkan pasien ke Rawat Inap',
+        },
+        {
+          label: '🩺 Selesai Rawat Jalan',
           value: 'Pemeriksaan selesai, simpan rekam medis ke SATUSEHAT',
         },
       ]
 
       finalMessage = new AIMessage({
-        content: `Diagnosis teridentifikasi: **${primaryIcd.nameId}** (\`${primaryIcd.code}\`).\nTanda vital: ${sistole}/${diastole} mmHg, Nadi ${heartRate} bpm, Suhu ${temperature}°C.\nSilakan tentukan resep obat atau rencana tindakan rujukan untuk menyelesaikan pemeriksaan.`,
+        content: `Diagnosis teridentifikasi: **${primaryIcd.nameId}** (\`${primaryIcd.code}\`).\nTanda vital: ${sistole}/${diastole} mmHg, Nadi ${heartRate} bpm, Suhu ${temperature}°C.\nSilakan tentukan resep obat atau rencana tindakan lanjutan untuk pasien ini dok.`,
       })
     }
 
@@ -921,16 +1199,32 @@ export async function runDoctorAiAgentGraph(params: {
 
       const prompt = `${systemPrompt}
 
-=== INSTRUKSI RESPON MODEL AI DOKTER ===
-Anda adalah Dokter AI Senior dan Rekan Kolaboratif (Peer Specialist).
-Berdasarkan keluhan / instruksi dokter di bawah, lakukan analisis klinis murni secara mendalam:
+=== PROTOKOL STEP PEMERIKSAAN & DISPOSISI KLINIS DOKTER (SESUAI POLI QUEUE DIALOG) ===
+Ikuti alur pemeriksaan terstruktur:
+1. TAHAP 1 (ANAMNESIS & KELUHAN AWAL): Jika input dokter hanya keluhan/gejala/tanda vital -> isFinalStep = false, clinicalCard = null. Tanyakan resep obat / rencana tindakan.
+2. TAHAP 2 (INPUT RESEP OBAT): Jika dokter menginput resep obat -> catat resep, isFinalStep = false, clinicalCard = null. Tanyakan pilihan disposisi tindakan pasien:
+   - 💊 1. Kirim ke Farmasi (Apotek)
+   - 🔄 2. Rujukan Internal Poli
+   - 🏥 3. Rujukan Eksternal RS
+   - 🛏️ 4. Pendaftaran Rawat Inap
+   - 🩺 5. Selesai Rawat Jalan
+3. TAHAP 3 (DETAIL DISPOSISI TERPILIH):
+   - Jika dokter memilih Rujukan Internal tapi belum sebut poli -> tanyakan pilihan Poli tujuan (Poli Penyakit Dalam, Poli Anak, Poli Gigi, Poli Kebidanan).
+   - Jika dokter memilih Rujukan Eksternal tapi belum sebut RS -> tanyakan pilihan RS rujukan (RSUP Dr. Sardjito, Kariadi, Moewardi, RS B).
+   - Jika dokter memilih Rawat Inap tapi belum sebut bangsal -> tanyakan bangsal (VIP 1, Ruang Melati, Ruang Mawar).
+4. TAHAP 4 (STEP AKHIR & KONFIRMASI RANGKUMAN):
+   - Jika tujuan disposisi SUDAH LENGKAP (ke Farmasi, ke Poli tertentu, ke RS tertentu, ke Bangsal tertentu, atau dokter menginstruksikan selesai):
+     * Set isFinalStep = true.
+     * Tampilkan clinicalCard lengkap.
+     * Tanyakan konfirmasi: "Apakah seluruh data di atas sudah benar dan siap dieksekusi dok?"
+     * Quick replies wajib:
+       1) "🚀 Ya, Semua Sudah Benar (Eksekusi & Simpan ke SATUSEHAT)"
+       2) "✏️ Belum, Ubah Rencana Tindakan / Resep"
+       3) "✏️ Ganti Diagnosis / ICD-10"
+5. TAHAP 5 (REVISI): Jika dokter bilang "belum" atau "ubah" -> set isFinalStep = false, clinicalCard = null. Tanyakan bagian mana yang ingin disesuaikan dan berikan opsi pilihan tindakan kembali.
 
 Konteks Pasien: ${patientInfo}
 Input Dokter: "${params.userInput}"
-
-PENTING TENTANG STEP PEMERIKSAAN:
-- "isFinalStep": WAJIB bernilai true JIKA DAN HANYA JIKA dokter telah memutuskan rencana akhir/terapi (misalnya: meresepkan obat, merujuk ke poliklinik/RS lain, merekomendasikan rawat inap, atau menginstruksikan selesai/simpan rekam medis).
-- "isFinalStep": WAJIB bernilai false JIKA masih dalam tahap awal/tengah anamnesis, tanya jawab gejala, keluhan bertambah/berkurang, observasi klinis awal, atau diskusi diagnosis banding tanpa terapi final.
 
 Berikan respon dalam format JSON murni (tanpa tag markdown \`\`\`json) dengan struktur:
 {
@@ -1045,20 +1339,87 @@ Berikan respon dalam format JSON murni (tanpa tag markdown \`\`\`json) dengan st
         }
 
         const lowerInput = params.userInput.toLowerCase()
+        const isRevision =
+          lowerInput.includes('ubah') ||
+          lowerInput.includes('ganti') ||
+          lowerInput.includes('belum') ||
+          lowerInput.includes('sesuaikan') ||
+          lowerInput.includes('revisi')
+
+        const isPrescriptionOnly =
+          (lowerInput.includes('resep') ||
+            lowerInput.includes('obat') ||
+            lowerInput.includes('paracetamol') ||
+            lowerInput.includes('amoxicillin') ||
+            lowerInput.includes('betahistine') ||
+            lowerInput.includes('ibuprofen') ||
+            lowerInput.includes('tablet') ||
+            lowerInput.includes('syr') ||
+            lowerInput.includes('mg')) &&
+          !lowerInput.includes('farmasi') &&
+          !lowerInput.includes('rujuk') &&
+          !lowerInput.includes('rawat inap') &&
+          !lowerInput.includes('selesai') &&
+          !lowerInput.includes('simpan') &&
+          !lowerInput.includes('eksekusi')
+
+        const isRujukanWithoutTarget =
+          (lowerInput.includes('rujuk') || lowerInput.includes('rujukan')) &&
+          !lowerInput.includes('poli') &&
+          !lowerInput.includes('anak') &&
+          !lowerInput.includes('gigi') &&
+          !lowerInput.includes('penyakit dalam') &&
+          !lowerInput.includes('kebidanan') &&
+          !lowerInput.includes('rs') &&
+          !lowerInput.includes('sardjito') &&
+          !lowerInput.includes('kariadi') &&
+          !lowerInput.includes('moewardi')
+
         const isExplicitFinal =
           lowerInput.includes('selesai') ||
           lowerInput.includes('final') ||
           lowerInput.includes('tuntaskan') ||
           lowerInput.includes('simpan') ||
-          lowerInput.includes('satusehat') ||
+          lowerInput.includes('semua sudah benar') ||
           lowerInput.includes('ya, simpan')
 
-        const hasAction =
-          (parsed.actionType && parsed.actionType !== 'none') ||
-          Boolean(parsed.prescription && parsed.prescription.trim().length > 0)
+        const isFarmasiTarget =
+          lowerInput.includes('farmasi') ||
+          lowerInput.includes('apotek')
 
+        const isSpecificRujukanInternal =
+          lowerInput.includes('rujuk') &&
+          (lowerInput.includes('poli') ||
+            lowerInput.includes('anak') ||
+            lowerInput.includes('gigi') ||
+            lowerInput.includes('penyakit dalam') ||
+            lowerInput.includes('kebidanan'))
+
+        const isSpecificRujukanEksternal =
+          lowerInput.includes('rujuk') &&
+          (lowerInput.includes('rs') ||
+            lowerInput.includes('sardjito') ||
+            lowerInput.includes('kariadi') ||
+            lowerInput.includes('moewardi'))
+
+        const isSpecificRawatInap =
+          lowerInput.includes('rawat inap') ||
+          lowerInput.includes('ranap') ||
+          lowerInput.includes('opname') ||
+          lowerInput.includes('vip') ||
+          lowerInput.includes('melati') ||
+          lowerInput.includes('mawar')
+
+        // Final step is ONLY true when destination is completely specified or finalized, NOT during prescription-only or revision
         const isFinalStep =
-          parsed.isFinalStep === true || hasAction || isExplicitFinal
+          !isRevision &&
+          !isPrescriptionOnly &&
+          !isRujukanWithoutTarget &&
+          (isExplicitFinal ||
+            isFarmasiTarget ||
+            isSpecificRujukanInternal ||
+            isSpecificRujukanEksternal ||
+            isSpecificRawatInap)
 
         let clinicalCard: ClinicalCardData | null = null
 
@@ -1089,21 +1450,20 @@ Berikan respon dalam format JSON murni (tanpa tag markdown \`\`\`json) dengan st
         }
 
         if (isFinalStep) {
-          if (
-            !quickReplies.some(
-              (q) =>
-                q.label.includes('SATUSEHAT') ||
-                q.value.toLowerCase().includes('simpan'),
-            )
-          ) {
-            quickReplies = [
-              {
-                label: '🚀 Ya, Simpan ke SATUSEHAT',
-                value: 'Ya, simpan rekam medis ke SATUSEHAT',
-              },
-              ...quickReplies,
-            ]
-          }
+          quickReplies = [
+            {
+              label: '🚀 Ya, Semua Sudah Benar (Eksekusi & Simpan ke SATUSEHAT)',
+              value: 'Ya, simpan rekam medis ke SATUSEHAT',
+            },
+            {
+              label: '✏️ Belum, Ubah Rencana Tindakan / Resep',
+              value: 'Ubah rencana tindakan pasien ini',
+            },
+            {
+              label: '✏️ Ganti Diagnosis / ICD-10',
+              value: 'Ubah diagnosis pasien ini',
+            },
+          ]
         } else {
           // Intermediate step: ensure "Simpan ke SATUSEHAT" is NOT present
           quickReplies = quickReplies.filter(
@@ -1111,20 +1471,27 @@ Berikan respon dalam format JSON murni (tanpa tag markdown \`\`\`json) dengan st
               !q.label.includes('SATUSEHAT') &&
               !q.value.toLowerCase().includes('simpan rekam medis ke satusehat'),
           )
-          if (quickReplies.length === 0) {
+
+          if (isPrescriptionOnly || isRevision || quickReplies.length === 0) {
             quickReplies = [
-              ...(Array.isArray(parsed.alternativeIcd)
-                ? parsed.alternativeIcd.map((alt: any) => ({
-                    label: `Ganti ICD: ${alt.code} (${alt.nameId})`,
-                    value: `Gunakan diagnosis ${alt.nameId} kode ${alt.code}`,
-                  }))
-                : []),
               {
-                label: 'Tambahkan Resep Obat',
-                value: 'Resepkan: Paracetamol 500mg 3x1 tablet sesudah makan',
+                label: '💊 1. Kirim ke Farmasi (Apotek)',
+                value: 'Kirim resep ke Farmasi & selesaikan pemeriksaan',
               },
               {
-                label: 'Selesaikan & Simpan',
+                label: '🔄 2. Rujukan Internal Poli',
+                value: 'Rujuk pasien ke Poliklinik Internal',
+              },
+              {
+                label: '🏥 3. Rujukan Eksternal RS',
+                value: 'Rujuk pasien ke Rumah Sakit Rujukan',
+              },
+              {
+                label: '🛏️ 4. Pendaftaran Rawat Inap',
+                value: 'Daftarkan pasien ke Rawat Inap',
+              },
+              {
+                label: '🩺 5. Selesai Rawat Jalan',
                 value: 'Pemeriksaan selesai, simpan rekam medis ke SATUSEHAT',
               },
             ]

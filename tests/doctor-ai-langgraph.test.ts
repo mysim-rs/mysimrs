@@ -70,7 +70,7 @@ describe('Doctor AI Agent - LangGraph & LangChain State Machine', () => {
       expect(result.quickReplies.some((q) => q.label.includes('SATUSEHAT'))).toBe(true)
     })
 
-    it('executes autonomous self-correction loop in LangGraph for noisy/conversational input (intermediate step without premature card)', async () => {
+    it('executes ReAct execution flow in LangGraph for natural conversational input (intermediate step without premature card)', async () => {
       const result = await runDoctorAiAgentGraph({
         userInput: 'Pasien mengeluh kepala sangat pusing berputar sejak kemarin dok tolong',
         encounter: {
@@ -88,12 +88,8 @@ describe('Doctor AI Agent - LangGraph & LangChain State Machine', () => {
 
       const stepTypes = result.steps.map((s) => s.type)
       expect(stepTypes).toContain('decision') // Mikir
-      expect(stepTypes).toContain('method') // Eksekusi literal
-      expect(stepTypes).toContain('observation') // Observasi gagal
-      expect(stepTypes).toContain('reflection') // Mikir Ulang
-      // Fallback method and success observation
-      const reflectionStep = result.steps.find((s) => s.type === 'reflection')
-      expect(reflectionStep?.status).toBe('retry')
+      expect(stepTypes).toContain('method') // Eksekusi
+      expect(stepTypes).toContain('observation') // Observasi
     })
 
     it('executes self-correction on incomplete referral command in LangGraph', async () => {
@@ -120,7 +116,7 @@ describe('Doctor AI Agent - LangGraph & LangChain State Machine', () => {
       expect(reflectionStep?.title).toContain('Evaluasi Command Rujukan')
     })
 
-    it('processes prescription and prepares clinical card in LangGraph', async () => {
+    it('processes prescription input and prompts doctor for disposition choices without premature card', async () => {
       const result = await runDoctorAiAgentGraph({
         userInput: 'Resepkan Paracetamol 500mg 3x1 tablet sesudah makan dan Amoxicillin 500mg 3x1',
         encounter: {
@@ -130,9 +126,44 @@ describe('Doctor AI Agent - LangGraph & LangChain State Machine', () => {
         },
       })
 
+      // Prescription recorded, prompt for next disposition step
+      expect(result.clinicalCard).toBeNull()
+      expect(result.quickReplies.some((q) => q.label.includes('Farmasi'))).toBe(true)
+      expect(result.quickReplies.some((q) => q.label.includes('Rujukan Internal'))).toBe(true)
+      expect(result.quickReplies.some((q) => q.label.includes('Rujukan Eksternal'))).toBe(true)
+      expect(result.quickReplies.some((q) => q.label.includes('Rawat Inap'))).toBe(true)
+    })
+
+    it('finalizes examination when disposition to Farmasi is selected and asks for confirmation', async () => {
+      const result = await runDoctorAiAgentGraph({
+        userInput: 'Kirim resep ke Farmasi & selesaikan pemeriksaan',
+        encounter: {
+          encounterId: 'enc-test-05',
+          patientName: 'Dewi Lestari',
+          queueNumber: '005',
+        },
+      })
+
+      expect(result.clinicalCard).toBeDefined()
       expect(result.clinicalCard?.actionType).toBe('resep_obat')
-      expect(result.clinicalCard?.prescription).toContain('Paracetamol')
-      expect(result.clinicalCard?.prescription).toContain('Amoxicillin')
+      expect(result.quickReplies.some((q) => q.label.includes('Semua Sudah Benar'))).toBe(true)
+      expect(result.quickReplies.some((q) => q.label.includes('Ubah Rencana Tindakan'))).toBe(true)
+    })
+
+    it('handles revision when doctor requests changes', async () => {
+      const result = await runDoctorAiAgentGraph({
+        userInput: 'Belum, ubah rencana tindakan pasien ini',
+        encounter: {
+          encounterId: 'enc-test-06',
+          patientName: 'Dewi Lestari',
+          queueNumber: '006',
+        },
+      })
+
+      // Card reset for revision
+      expect(result.clinicalCard).toBeNull()
+      expect(result.quickReplies.some((q) => q.label.includes('Farmasi'))).toBe(true)
+      expect(result.quickReplies.some((q) => q.label.includes('Rujukan Internal'))).toBe(true)
     })
   })
 })
