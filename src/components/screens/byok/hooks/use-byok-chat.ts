@@ -35,8 +35,9 @@ export function useByokChat(
   const [editingTitle, setEditingTitle] = React.useState('')
   const [isHistoryOpen, setIsHistoryOpen] = React.useState(false)
 
-  // Input state
+  // Input & loading state
   const [inputValue, setInputValue] = React.useState('')
+  const [isThinking, setIsThinking] = React.useState(false)
 
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
   const chatTabsRef = React.useRef<HTMLDivElement>(null)
@@ -482,21 +483,61 @@ export function useByokChat(
       return
     }
 
-    // 2. LangGraph Autonomous ReAct & Self-Correction Agent Loop (via Server API -> OpenRouter)
-    let graphResult: {
-      content: string
-      thinking?: string
-      steps: any[]
-      clinicalCard?: ClinicalCardData | null
-      quickReplies: QuickReplyOption[]
-    }
+    // Optimistically add user message immediately to chat area
+    setChats((prev) =>
+      prev.map((c) =>
+        c.id === activeChatId
+          ? {
+              ...c,
+              updatedAt: 'Baru saja',
+              messages: [...c.messages, userMsg],
+            }
+          : c,
+      ),
+    )
+    setIsThinking(true)
 
     try {
-      const response = await fetch('/api/ai/doctor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: text,
+      // 2. LangGraph Autonomous ReAct & Self-Correction Agent Loop (via Server API -> OpenRouter)
+      let graphResult: {
+        content: string
+        thinking?: string
+        steps: any[]
+        clinicalCard?: ClinicalCardData | null
+        quickReplies: QuickReplyOption[]
+      }
+
+      try {
+        const response = await fetch('/api/ai/doctor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: text,
+            encounter: mentionedPatient
+              ? {
+                  encounterId: mentionedPatient.id,
+                  patientName: mentionedPatient.patientName,
+                  queueNumber: mentionedPatient.queueNumber,
+                  patientNik: mentionedPatient.patientNik,
+                  locationName: mentionedPatient.locationName,
+                }
+              : null,
+          }),
+        })
+
+        if (!response.ok) {
+          throw new Error(`API error ${response.status}`)
+        }
+
+        const resJson = await response.json()
+        if (!resJson.data) {
+          throw new Error('Empty AI response')
+        }
+        graphResult = resJson.data
+      } catch {
+        // Fallback to local graph execution if API unavailable
+        graphResult = await runDoctorAiAgentGraph({
+          userInput: text,
           encounter: mentionedPatient
             ? {
                 encounterId: mentionedPatient.id,
@@ -506,57 +547,35 @@ export function useByokChat(
                 locationName: mentionedPatient.locationName,
               }
             : null,
-        }),
-      })
-
-      if (!response.ok) {
-        throw new Error(`API error ${response.status}`)
+        })
       }
 
-      const resJson = await response.json()
-      if (!resJson.data) {
-        throw new Error('Empty AI response')
+      const assistantMsg: ChatMessage = {
+        id: `msg-ai-${Date.now()}`,
+        role: 'assistant',
+        reasoning: `Menangkap temuan klinis: "${text}". Menjalankan siklus ReAct LangGraph: Mikir -> Eksekusi -> Observasi -> Self-Correction.`,
+        thinking: graphResult.thinking,
+        content: graphResult.content,
+        steps: graphResult.steps,
+        clinicalCard: graphResult.clinicalCard || undefined,
+        quickReplies: graphResult.quickReplies,
       }
-      graphResult = resJson.data
-    } catch {
-      // Fallback to local graph execution if API unavailable
-      graphResult = await runDoctorAiAgentGraph({
-        userInput: text,
-        encounter: mentionedPatient
-          ? {
-              encounterId: mentionedPatient.id,
-              patientName: mentionedPatient.patientName,
-              queueNumber: mentionedPatient.queueNumber,
-              patientNik: mentionedPatient.patientNik,
-              locationName: mentionedPatient.locationName,
-            }
-          : null,
-      })
-    }
 
-    const assistantMsg: ChatMessage = {
-      id: `msg-ai-${Date.now()}`,
-      role: 'assistant',
-      reasoning: `Menangkap temuan klinis: "${text}". Menjalankan siklus ReAct LangGraph: Mikir -> Eksekusi -> Observasi -> Self-Correction.`,
-      thinking: graphResult.thinking,
-      content: graphResult.content,
-      steps: graphResult.steps,
-      clinicalCard: graphResult.clinicalCard || undefined,
-      quickReplies: graphResult.quickReplies,
+      setChats((prev) =>
+        prev.map((c) =>
+          c.id === activeChatId
+            ? {
+                ...c,
+                badge: c.badge + 1,
+                updatedAt: 'Baru saja',
+                messages: [...c.messages, assistantMsg],
+              }
+            : c,
+        ),
+      )
+    } finally {
+      setIsThinking(false)
     }
-
-    setChats((prev) =>
-      prev.map((c) =>
-        c.id === activeChatId
-          ? {
-              ...c,
-              badge: c.badge + 2,
-              updatedAt: 'Baru saja',
-              messages: [...c.messages, userMsg, assistantMsg],
-            }
-          : c,
-      ),
-    )
   }
 
   const handleSelectQuickReply = (reply: QuickReplyOption) => {
@@ -575,6 +594,7 @@ export function useByokChat(
     setIsHistoryOpen,
     inputValue,
     setInputValue,
+    isThinking,
     textareaRef,
     chatTabsRef,
     handleAddNewChat,

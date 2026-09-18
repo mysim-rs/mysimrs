@@ -6,6 +6,7 @@ import type { EncounterItem } from '#/services/encounter-api.service'
 interface ByokChatInputProps {
   inputValue: string
   setInputValue: (val: string) => void
+  disabled?: boolean
   onSendMessage: () => void
   mentionedPatient: EncounterItem | null
   setMentionedPatient: (patient: EncounterItem | null) => void
@@ -15,6 +16,7 @@ interface ByokChatInputProps {
 export function ByokChatInput({
   inputValue,
   setInputValue,
+  disabled = false,
   onSendMessage,
   mentionedPatient,
   setMentionedPatient,
@@ -52,12 +54,15 @@ export function ByokChatInput({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
-              onSendMessage()
+              if (!disabled && inputValue.trim()) {
+                onSendMessage()
+              }
             }
           }}
-          placeholder="Ketik keluhan pasien, instruksi resep, tindakan, atau rujukan..."
+          placeholder="Ketik keluhan pasien, instruksi resep, tindakan, atau rujukan... (Shift + Enter untuk baris baru)"
           rows={1}
-          className="w-full bg-transparent text-foreground placeholder:text-muted-foreground/70 text-sm focus:outline-none resize-none leading-relaxed font-sans overflow-y-auto"
+          disabled={disabled}
+          className="w-full bg-transparent text-foreground placeholder:text-muted-foreground/70 text-sm focus:outline-none resize-none leading-relaxed font-sans overflow-y-auto disabled:opacity-60 disabled:cursor-not-allowed"
         />
 
         {/* Bottom Controls Bar */}
@@ -65,7 +70,8 @@ export function ByokChatInput({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="relative p-1.5 rounded-full bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground flex items-center justify-center transition cursor-pointer"
+              disabled={disabled}
+              className="relative p-1.5 rounded-full bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground flex items-center justify-center transition cursor-pointer disabled:opacity-50"
               title="Tambah lampiran / berkas"
             >
               <Plus className="size-3.5" />
@@ -75,8 +81,9 @@ export function ByokChatInput({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              disabled={disabled}
               title="Input suara"
-              className="p-1.5 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
+              className="p-1.5 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer disabled:opacity-50"
             >
               <Mic className="size-4" />
             </button>
@@ -84,7 +91,8 @@ export function ByokChatInput({
               type="button"
               title="Kirim pesan"
               onClick={onSendMessage}
-              className="size-7 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground flex items-center justify-center transition shadow-xs cursor-pointer"
+              disabled={disabled || !inputValue.trim()}
+              className="size-7 rounded-full bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground flex items-center justify-center transition shadow-xs cursor-pointer"
             >
               <ArrowUp className="size-4 stroke-[2.5]" />
             </button>

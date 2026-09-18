@@ -21,6 +21,7 @@ import type { CenterDocTab, ChatSession, ClinicalCardData, QuickReplyOption } fr
 
 interface ByokChatMessagesProps {
   activeChat: ChatSession
+  isThinking?: boolean
   onOpenDocTab: (tabDef: Omit<CenterDocTab, 'canClose'>) => void
   onSelectQuickReply?: (reply: QuickReplyOption) => void
   onExecuteClinicalAction?: (card: ClinicalCardData) => void
@@ -41,6 +42,7 @@ interface ByokChatMessagesProps {
 
 export function ByokChatMessages({
   activeChat,
+  isThinking = false,
   onOpenDocTab,
   onSelectQuickReply,
   onExecuteClinicalAction,
@@ -291,6 +293,27 @@ export function ByokChatMessages({
                   </MessageScrollerItem>
                 )
               }))}
+
+              {isThinking && (
+                <div className="space-y-2 py-1 animate-in fade-in duration-200">
+                  <div className="rounded-2xl border border-primary/30 bg-primary/10 p-3.5 text-xs text-foreground flex items-center justify-between shadow-2xs">
+                    <div className="flex items-center gap-2.5">
+                      <Sparkles className="size-4 text-primary animate-pulse shrink-0" />
+                      <span className="font-semibold text-foreground flex items-center gap-1.5 text-xs">
+                        Dokter AI sedang berpikir & menganalisis
+                        <span className="inline-flex items-center gap-1 ml-1">
+                          <span className="size-1.5 rounded-full bg-primary animate-bounce [animation-delay:-0.3s]"></span>
+                          <span className="size-1.5 rounded-full bg-primary animate-bounce [animation-delay:-0.15s]"></span>
+                          <span className="size-1.5 rounded-full bg-primary animate-bounce"></span>
+                        </span>
+                      </span>
+                    </div>
+                    <Badge variant="outline" className="text-[10px] border-primary/30 text-primary font-mono animate-pulse">
+                      LangGraph ReAct
+                    </Badge>
+                  </div>
+                </div>
+              )}
             </MessageScrollerContent>
           </MessageScrollerViewport>
           <MessageScrollerButton />

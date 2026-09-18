@@ -43,6 +43,7 @@ interface ByokChatPaneProps {
   ) => void
   inputValue: string
   setInputValue: (val: string) => void
+  isThinking?: boolean
   onSendMessage: () => void
   mentionedPatient: EncounterItem | null
   setMentionedPatient: (patient: EncounterItem | null) => void
@@ -71,6 +72,7 @@ export function ByokChatPane({
   onExecuteReferralRevision,
   inputValue,
   setInputValue,
+  isThinking = false,
   onSendMessage,
   mentionedPatient,
   setMentionedPatient,
@@ -102,6 +104,7 @@ export function ByokChatPane({
 
       <ByokChatMessages
         activeChat={activeChat}
+        isThinking={isThinking}
         onOpenDocTab={onOpenDocTab}
         onSelectQuickReply={onSelectQuickReply}
         onExecuteClinicalAction={onExecuteClinicalAction}
@@ -112,6 +115,7 @@ export function ByokChatPane({
       <ByokChatInput
         inputValue={inputValue}
         setInputValue={setInputValue}
+        disabled={isThinking}
         onSendMessage={onSendMessage}
         mentionedPatient={mentionedPatient}
         setMentionedPatient={setMentionedPatient}

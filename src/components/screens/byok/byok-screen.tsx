@@ -47,6 +47,7 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
     setChatWidth,
     inputValue,
     setInputValue,
+    isThinking,
     mentionedPatient,
     setMentionedPatient,
     textareaRef,
@@ -210,6 +211,7 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
               onOpenDocTab={handleOpenDocTab}
               inputValue={inputValue}
               setInputValue={setInputValue}
+              isThinking={isThinking}
               onSendMessage={handleSendMessage}
               onSelectQuickReply={handleSelectQuickReply}
               onExecuteClinicalAction={handleExecuteClinicalAction}
