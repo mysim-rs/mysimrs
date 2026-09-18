@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { broadcastQueueUpdate } from '#/lib/realtime-events'
 
 export type EncounterItem = {
   id: string
@@ -118,6 +119,11 @@ export async function fetchEncounters(params?: {
 
 export async function createPoliQueue(input: CreateEncounterInput) {
   const res = await axios.post<{ data: EncounterItem }>('/api/encounters', input)
+  broadcastQueueUpdate({
+    type: 'QUEUE_CREATED',
+    encounterId: res.data.data?.id,
+    patientName: res.data.data?.patientName,
+  })
   return res.data.data
 }
 
@@ -129,6 +135,11 @@ export async function updateEncounterStatus(
     `/api/encounters/${encounterId}`,
     { status },
   )
+  broadcastQueueUpdate({
+    type: 'QUEUE_UPDATED',
+    encounterId,
+    patientName: res.data.data?.patientName,
+  })
   return res.data.data
 }
 

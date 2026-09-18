@@ -111,7 +111,7 @@ export function useByokTabs(
     loadEncounters()
   }, [loadEncounters])
 
-  // 2. Subscribe to realtime updates and window focus polling
+  // 2. Subscribe to realtime updates and sub-second polling
   React.useEffect(() => {
     const unsubscribe = subscribeToQueueUpdates((event) => {
       loadEncounters(true)
@@ -120,13 +120,20 @@ export function useByokTabs(
       }
     })
 
+    // Poll every 1 second when document is visible for sub-second sync across multiple devices
     const timer = setInterval(() => {
-      loadEncounters(true)
-    }, 3000)
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadEncounters(true)
+      }
+    }, 1000)
+
+    const handleFocus = () => loadEncounters(true)
+    window.addEventListener('focus', handleFocus)
 
     return () => {
       unsubscribe()
       clearInterval(timer)
+      window.removeEventListener('focus', handleFocus)
     }
   }, [loadEncounters])
 
