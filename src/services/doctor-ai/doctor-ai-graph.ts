@@ -777,43 +777,85 @@ export function buildDoctorAiGraph() {
       nameId: 'Pemeriksaan Medis Umum',
     }
 
-    const clinicalCard: ClinicalCardData = {
-      encounterId: state.encounter?.encounterId || 'enc-active',
-      patientName: state.encounter?.patientName || 'Pasien',
-      queueNumber: state.encounter?.queueNumber || '001',
-      patientNik: state.encounter?.patientNik || '',
-      locationName: state.encounter?.locationName || 'Poliklinik Umum',
-      sistole,
-      diastole,
-      heartRate,
-      temperature,
-      respiratoryRate,
-      diagnosis: primaryIcd.nameId,
-      diagnosisCode: primaryIcd.code,
-      prescription: prescriptionText,
-      actionType,
-      actionDetails,
-      isExecuted: false,
+    // Determine if this is the final step of examination
+    const isExplicitFinal =
+      lower.includes('selesai') ||
+      lower.includes('final') ||
+      lower.includes('tuntaskan') ||
+      lower.includes('simpan') ||
+      lower.includes('satusehat') ||
+      lower.includes('ya, simpan')
+
+    const hasAction = actionType !== 'none' || prescriptionText.length > 0
+    const isFinalStep = isExplicitFinal || hasAction
+
+    let clinicalCard: ClinicalCardData | null = null
+    let quickReplies: QuickReplyOption[] = []
+    let finalMessage: AIMessage
+
+    if (isFinalStep) {
+      clinicalCard = {
+        encounterId: state.encounter?.encounterId || 'enc-active',
+        patientName: state.encounter?.patientName || 'Pasien',
+        queueNumber: state.encounter?.queueNumber || '001',
+        patientNik: state.encounter?.patientNik || '',
+        locationName: state.encounter?.locationName || 'Poliklinik Umum',
+        sistole,
+        diastole,
+        heartRate,
+        temperature,
+        respiratoryRate,
+        diagnosis: primaryIcd.nameId,
+        diagnosisCode: primaryIcd.code,
+        prescription: prescriptionText,
+        actionType,
+        actionDetails,
+        isExecuted: false,
+      }
+
+      quickReplies = [
+        {
+          label: '🚀 Ya, Simpan ke SATUSEHAT',
+          value: 'Ya, simpan rekam medis ke SATUSEHAT',
+        },
+        ...state.matchedIcd.slice(1, 3).map((item) => ({
+          label: `Ganti ICD: ${item.code} (${item.nameId})`,
+          value: `Gunakan diagnosis ${item.nameId} kode ${item.code}`,
+        })),
+        {
+          label: 'Tambahkan Resep Obat',
+          value: 'Resepkan: Paracetamol 500mg 3x1 tablet sesudah makan',
+        },
+      ]
+
+      finalMessage = new AIMessage({
+        content: `Diagnosis teridentifikasi: **${primaryIcd.nameId}** (\`${primaryIcd.code}\`).\nTanda vital dan rencana terapi telah dirangkum dalam kartu rekam medis di bawah. Silakan konfirmasi untuk disinkronkan ke SATUSEHAT.`,
+      })
+    } else {
+      // Intermediate step (anamnesis, konsultasi gejala, observasi klinis)
+      quickReplies = [
+        ...state.matchedIcd.slice(1, 3).map((item) => ({
+          label: `Ganti ICD: ${item.code} (${item.nameId})`,
+          value: `Gunakan diagnosis ${item.nameId} kode ${item.code}`,
+        })),
+        {
+          label: 'Tambahkan Resep Obat',
+          value: 'Resepkan: Paracetamol 500mg 3x1 tablet sesudah makan',
+        },
+        {
+          label: 'Rujuk Pasien',
+          value: 'Rujuk pasien ini ke poli spesialis lanjutan',
+        },
+        {
+          label: 'Selesaikan & Simpan',
+          value: 'Pemeriksaan selesai, simpan rekam medis ke SATUSEHAT',
+        },
+      ]
+
+      finalMessage = new AIMessage({
+        content: `Diagnosis teridentifikasi: **${primaryIcd.nameId}** (\`${primaryIcd.code}\`).\nTanda vital: ${sistole}/${diastole} mmHg, Nadi ${heartRate} bpm, Suhu ${temperature}°C.\nSilakan tentukan resep obat atau rencana tindakan rujukan untuk menyelesaikan pemeriksaan.`,
+      })
     }
-
-    const quickReplies: QuickReplyOption[] = [
-      {
-        label: '🚀 Ya, Simpan ke SATUSEHAT',
-        value: 'Ya, simpan rekam medis ke SATUSEHAT',
-      },
-      ...state.matchedIcd.slice(1, 3).map((item) => ({
-        label: `Ganti ICD: ${item.code} (${item.nameId})`,
-        value: `Gunakan diagnosis ${item.nameId} kode ${item.code}`,
-      })),
-      {
-        label: 'Tambahkan Resep Obat',
-        value: 'Resepkan: Paracetamol 500mg 3x1 tablet sesudah makan',
-      },
-    ]
-
-    const finalMessage = new AIMessage({
-      content: `Diagnosis teridentifikasi: **${primaryIcd.nameId}** (\`${primaryIcd.code}\`).\nTanda vital dan rencana terapi telah dirangkum dalam kartu rekam medis di bawah. Silakan konfirmasi untuk disinkronkan ke SATUSEHAT.`,
-    })
 
     return {
       clinicalCard,
@@ -886,9 +928,14 @@ Berdasarkan keluhan / instruksi dokter di bawah, lakukan analisis klinis murni s
 Konteks Pasien: ${patientInfo}
 Input Dokter: "${params.userInput}"
 
+PENTING TENTANG STEP PEMERIKSAAN:
+- "isFinalStep": WAJIB bernilai true JIKA DAN HANYA JIKA dokter telah memutuskan rencana akhir/terapi (misalnya: meresepkan obat, merujuk ke poliklinik/RS lain, merekomendasikan rawat inap, atau menginstruksikan selesai/simpan rekam medis).
+- "isFinalStep": WAJIB bernilai false JIKA masih dalam tahap awal/tengah anamnesis, tanya jawab gejala, keluhan bertambah/berkurang, observasi klinis awal, atau diskusi diagnosis banding tanpa terapi final.
+
 Berikan respon dalam format JSON murni (tanpa tag markdown \`\`\`json) dengan struktur:
 {
   "thinking": "Uraian cara berpikir dokter spesialis, penalaran klinis, analisis differensial diagnosis, dan observasi komprehensif...",
+  "isFinalStep": true,
   "diagnosisName": "Nama Diagnosis Bahasa Indonesia",
   "diagnosisCode": "Kode ICD-10 (misal: I10, J06.9, K29.7, J45.9, Z00.0)",
   "sistole": 120,
@@ -912,7 +959,7 @@ Berikan respon dalam format JSON murni (tanpa tag markdown \`\`\`json) dengan st
     { "code": "K29.7", "nameId": "Gastritis, tidak spesifik" }
   ],
   "quickReplies": [
-    { "label": "🚀 Ya, Simpan ke SATUSEHAT", "value": "Ya, simpan rekam medis ke SATUSEHAT" }
+    { "label": "Pilihan", "value": "Aksi" }
   ],
   "message": "Teks penjelasan klinis ramah, ringkas, dan profesional untuk dokter pemeriksa (gunakan format markdown rapi)."
 }`
@@ -997,46 +1044,92 @@ Berikan respon dalam format JSON murni (tanpa tag markdown \`\`\`json) dengan st
           nameId: resolvedName,
         }
 
-        const clinicalCard: ClinicalCardData = {
-          encounterId: params.encounter?.encounterId || 'enc-active',
-          patientName: params.encounter?.patientName || 'Pasien',
-          queueNumber: params.encounter?.queueNumber || '001',
-          patientNik: params.encounter?.patientNik || '',
-          locationName: params.encounter?.locationName || hospital.poliName || 'Poliklinik Umum',
-          sistole: Number(parsed.sistole) || 120,
-          diastole: Number(parsed.diastole) || 80,
-          heartRate: Number(parsed.heartRate) || 80,
-          temperature: Number(parsed.temperature) || 36.5,
-          respiratoryRate: Number(parsed.respiratoryRate) || 18,
-          diagnosis: primaryIcd.nameId,
-          diagnosisCode: primaryIcd.code,
-          prescription: parsed.prescription || '',
-          actionType: parsed.actionType || 'none',
-          actionDetails: parsed.actionDetails || {},
-          isExecuted: false,
+        const lowerInput = params.userInput.toLowerCase()
+        const isExplicitFinal =
+          lowerInput.includes('selesai') ||
+          lowerInput.includes('final') ||
+          lowerInput.includes('tuntaskan') ||
+          lowerInput.includes('simpan') ||
+          lowerInput.includes('satusehat') ||
+          lowerInput.includes('ya, simpan')
+
+        const hasAction =
+          (parsed.actionType && parsed.actionType !== 'none') ||
+          Boolean(parsed.prescription && parsed.prescription.trim().length > 0)
+
+        const isFinalStep =
+          parsed.isFinalStep === true || hasAction || isExplicitFinal
+
+        let clinicalCard: ClinicalCardData | null = null
+
+        if (isFinalStep) {
+          clinicalCard = {
+            encounterId: params.encounter?.encounterId || 'enc-active',
+            patientName: params.encounter?.patientName || 'Pasien',
+            queueNumber: params.encounter?.queueNumber || '001',
+            patientNik: params.encounter?.patientNik || '',
+            locationName: params.encounter?.locationName || hospital.poliName || 'Poliklinik Umum',
+            sistole: Number(parsed.sistole) || 120,
+            diastole: Number(parsed.diastole) || 80,
+            heartRate: Number(parsed.heartRate) || 80,
+            temperature: Number(parsed.temperature) || 36.5,
+            respiratoryRate: Number(parsed.respiratoryRate) || 18,
+            diagnosis: primaryIcd.nameId,
+            diagnosisCode: primaryIcd.code,
+            prescription: parsed.prescription || '',
+            actionType: parsed.actionType || 'none',
+            actionDetails: parsed.actionDetails || {},
+            isExecuted: false,
+          }
         }
 
-        const fallbackQuickReplies: QuickReplyOption[] = [
-          {
-            label: '🚀 Ya, Simpan ke SATUSEHAT',
-            value: 'Ya, simpan rekam medis ke SATUSEHAT',
-          },
-          ...(Array.isArray(parsed.alternativeIcd)
-            ? parsed.alternativeIcd.map((alt: any) => ({
-                label: `Ganti ICD: ${alt.code} (${alt.nameId})`,
-                value: `Gunakan diagnosis ${alt.nameId} kode ${alt.code}`,
-              }))
-            : []),
-          {
-            label: 'Tambahkan Resep Obat',
-            value: 'Resepkan: Paracetamol 500mg 3x1 tablet sesudah makan',
-          },
-        ]
+        let quickReplies: QuickReplyOption[] = []
+        if (Array.isArray(parsed.quickReplies) && parsed.quickReplies.length > 0) {
+          quickReplies = parsed.quickReplies
+        }
 
-        const quickReplies: QuickReplyOption[] =
-          Array.isArray(parsed.quickReplies) && parsed.quickReplies.length > 0
-            ? parsed.quickReplies
-            : fallbackQuickReplies
+        if (isFinalStep) {
+          if (
+            !quickReplies.some(
+              (q) =>
+                q.label.includes('SATUSEHAT') ||
+                q.value.toLowerCase().includes('simpan'),
+            )
+          ) {
+            quickReplies = [
+              {
+                label: '🚀 Ya, Simpan ke SATUSEHAT',
+                value: 'Ya, simpan rekam medis ke SATUSEHAT',
+              },
+              ...quickReplies,
+            ]
+          }
+        } else {
+          // Intermediate step: ensure "Simpan ke SATUSEHAT" is NOT present
+          quickReplies = quickReplies.filter(
+            (q) =>
+              !q.label.includes('SATUSEHAT') &&
+              !q.value.toLowerCase().includes('simpan rekam medis ke satusehat'),
+          )
+          if (quickReplies.length === 0) {
+            quickReplies = [
+              ...(Array.isArray(parsed.alternativeIcd)
+                ? parsed.alternativeIcd.map((alt: any) => ({
+                    label: `Ganti ICD: ${alt.code} (${alt.nameId})`,
+                    value: `Gunakan diagnosis ${alt.nameId} kode ${alt.code}`,
+                  }))
+                : []),
+              {
+                label: 'Tambahkan Resep Obat',
+                value: 'Resepkan: Paracetamol 500mg 3x1 tablet sesudah makan',
+              },
+              {
+                label: 'Selesaikan & Simpan',
+                value: 'Pemeriksaan selesai, simpan rekam medis ke SATUSEHAT',
+              },
+            ]
+          }
+        }
 
         const matchedIcd: Icd10Item[] = [
           primaryIcd,

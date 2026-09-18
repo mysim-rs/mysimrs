@@ -41,12 +41,7 @@ interface ByokPasienPoliTabProps {
 }
 
 type StatusFilterType =
-  | 'all'
-  | 'waiting'
-  | 'in-progress'
-  | 'issue'
-  | 'referral'
-  | 'finished'
+  'all' | 'waiting' | 'in-progress' | 'issue' | 'referral' | 'finished'
 
 export function ByokPasienPoliTab({
   encounters,
@@ -61,7 +56,8 @@ export function ByokPasienPoliTab({
     : 'Poliklinik'
 
   const [searchQuery, setSearchQuery] = React.useState('')
-  const [statusFilter, setStatusFilter] = React.useState<StatusFilterType>('all')
+  const [statusFilter, setStatusFilter] =
+    React.useState<StatusFilterType>('all')
   const [isRefreshing, setIsRefreshing] = React.useState(false)
 
   // Dialog states for prescription issues & referral revisions
@@ -84,29 +80,47 @@ export function ByokPasienPoliTab({
     return encounters.filter((enc) => {
       const matchesSearch =
         !searchQuery.trim() ||
-        enc.patientName.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
+        enc.patientName
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase().trim()) ||
         (enc.patientNik && enc.patientNik.includes(searchQuery.trim())) ||
-        enc.queueNumber.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
-        (enc.complaint && enc.complaint.toLowerCase().includes(searchQuery.toLowerCase().trim()))
+        enc.queueNumber
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase().trim()) ||
+        (enc.complaint &&
+          enc.complaint
+            .toLowerCase()
+            .includes(searchQuery.toLowerCase().trim()))
 
       if (!matchesSearch) return false
 
       const hasPharmacyIssue = enc.pharmacyStatus === 'issue'
       const isInternalReferral = enc.actionType === 'rujukan_internal'
       const isExternalReferral = enc.actionType === 'rujukan_eksternal'
-      const isReferralRejected = isExternalReferral && enc.referralStatus === 'rejected'
-      const isReferralPending = isExternalReferral && enc.referralStatus === 'pending'
-      const isReferralAccepted = isExternalReferral && enc.referralStatus === 'accepted'
+      const isReferralRejected =
+        isExternalReferral && enc.referralStatus === 'rejected'
+      const isReferralPending =
+        isExternalReferral && enc.referralStatus === 'pending'
+      const isReferralAccepted =
+        isExternalReferral && enc.referralStatus === 'accepted'
       const isFinished =
-        (enc.status === 'finished' || isInternalReferral || isReferralAccepted) &&
+        (enc.status === 'finished' ||
+          isInternalReferral ||
+          isReferralAccepted) &&
         !hasPharmacyIssue &&
         !isReferralRejected
 
       if (statusFilter === 'waiting') {
-        return enc.status === 'arrived' && !hasPharmacyIssue && !isReferralRejected
+        return (
+          enc.status === 'arrived' && !hasPharmacyIssue && !isReferralRejected
+        )
       }
       if (statusFilter === 'in-progress') {
-        return enc.status === 'in-progress' && !hasPharmacyIssue && !isReferralRejected
+        return (
+          enc.status === 'in-progress' &&
+          !hasPharmacyIssue &&
+          !isReferralRejected
+        )
       }
       if (statusFilter === 'issue') {
         return hasPharmacyIssue || isReferralRejected
@@ -133,8 +147,10 @@ export function ByokPasienPoliTab({
       const hasPharmacyIssue = enc.pharmacyStatus === 'issue'
       const isInternalReferral = enc.actionType === 'rujukan_internal'
       const isExternalReferral = enc.actionType === 'rujukan_eksternal'
-      const isReferralRejected = isExternalReferral && enc.referralStatus === 'rejected'
-      const isReferralAccepted = isExternalReferral && enc.referralStatus === 'accepted'
+      const isReferralRejected =
+        isExternalReferral && enc.referralStatus === 'rejected'
+      const isReferralAccepted =
+        isExternalReferral && enc.referralStatus === 'accepted'
 
       if (hasPharmacyIssue || isReferralRejected) {
         issue++
@@ -149,58 +165,18 @@ export function ByokPasienPoliTab({
       }
     })
 
-    return { total: encounters.length, waiting, inProgress, issue, referral, finished }
+    return {
+      total: encounters.length,
+      waiting,
+      inProgress,
+      issue,
+      referral,
+      finished,
+    }
   }, [encounters])
 
   return (
     <div className="max-w-5xl mx-auto space-y-5 pb-16">
-      {/* Top Banner / Hero Card matching dokter-screen.tsx */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl border border-primary/20 bg-card/80 backdrop-blur-xs shadow-xs">
-        <div className="flex items-center gap-3.5">
-          <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary ring-4 ring-primary/10 shrink-0">
-            <Stethoscope className="size-5.5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg font-bold tracking-tight text-foreground">
-                Pemeriksaan Dokter • {poliDisplayName}
-              </h1>
-              <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-500 border border-emerald-500/20">
-                <span className="relative flex size-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
-                </span>
-                Realtime
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Daftar antrian pemeriksaan pasien rawat jalan hari ini terintegrasi SATUSEHAT
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            onClick={() => dispatch(openPoliQueueRegistration())}
-            className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-semibold gap-1.5 text-xs shadow-xs cursor-pointer"
-          >
-            <Plus className="size-3.5" />
-            <span>Tambah Antrian</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={handleRefresh}
-            title="Segarkan daftar pasien"
-            className="rounded-xl border-border hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
-          >
-            <RefreshCw className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-          </Button>
-        </div>
-      </div>
-
       {/* Main List Pasien Card */}
       <Card className="border-border/80 bg-card shadow-xs rounded-2xl overflow-hidden">
         <CardHeader className="border-b border-border/70 p-4 space-y-3.5 bg-muted/20">
@@ -225,7 +201,10 @@ export function ByokPasienPoliTab({
               )}
             </div>
 
-            <Badge variant="outline" className="text-muted-foreground border-border text-xs font-mono w-fit">
+            <Badge
+              variant="outline"
+              className="text-muted-foreground border-border text-xs font-mono w-fit"
+            >
               Menampilkan {filteredEncounters.length} dari {stats.total} Pasien
             </Badge>
           </div>
@@ -332,7 +311,9 @@ export function ByokPasienPoliTab({
             <div className="flex min-h-64 flex-col items-center justify-center gap-2.5 p-8 text-center">
               <Clock className="size-10 text-muted-foreground/30" />
               <p className="font-semibold text-foreground text-sm">
-                {searchQuery ? 'Tidak ada pasien yang cocok dengan pencarian' : 'Belum ada antrian pasien'}
+                {searchQuery
+                  ? 'Tidak ada pasien yang cocok dengan pencarian'
+                  : 'Belum ada antrian pasien'}
               </p>
               <p className="text-xs text-muted-foreground max-w-sm leading-relaxed">
                 {searchQuery
@@ -375,15 +356,26 @@ export function ByokPasienPoliTab({
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {filteredEncounters.map((encounter) => {
-                    const hasPharmacyIssue = encounter.pharmacyStatus === 'issue'
-                    const isInternalReferral = encounter.actionType === 'rujukan_internal'
-                    const isExternalReferral = encounter.actionType === 'rujukan_eksternal'
-                    const isReferralRejected = isExternalReferral && encounter.referralStatus === 'rejected'
-                    const isReferralPending = isExternalReferral && encounter.referralStatus === 'pending'
-                    const isReferralAccepted = isExternalReferral && encounter.referralStatus === 'accepted'
+                    const hasPharmacyIssue =
+                      encounter.pharmacyStatus === 'issue'
+                    const isInternalReferral =
+                      encounter.actionType === 'rujukan_internal'
+                    const isExternalReferral =
+                      encounter.actionType === 'rujukan_eksternal'
+                    const isReferralRejected =
+                      isExternalReferral &&
+                      encounter.referralStatus === 'rejected'
+                    const isReferralPending =
+                      isExternalReferral &&
+                      encounter.referralStatus === 'pending'
+                    const isReferralAccepted =
+                      isExternalReferral &&
+                      encounter.referralStatus === 'accepted'
 
                     const isFinished =
-                      (encounter.status === 'finished' || isInternalReferral || isReferralAccepted) &&
+                      (encounter.status === 'finished' ||
+                        isInternalReferral ||
+                        isReferralAccepted) &&
                       !hasPharmacyIssue &&
                       !isReferralRejected
 
@@ -433,7 +425,8 @@ export function ByokPasienPoliTab({
                             )}
                             {encounter.patientGender && (
                               <span className="capitalize">
-                                {encounter.patientGender === 'male' || encounter.patientGender === 'laki-laki'
+                                {encounter.patientGender === 'male' ||
+                                encounter.patientGender === 'laki-laki'
                                   ? 'Laki-laki'
                                   : 'Perempuan'}
                               </span>
@@ -448,7 +441,9 @@ export function ByokPasienPoliTab({
                           {/* Initial Complaint / Anamnesis */}
                           {encounter.complaint && (
                             <div className="mt-1 text-[11px] text-foreground/80 bg-muted/30 px-2.5 py-1 rounded-lg border border-border/40 inline-block max-w-md">
-                              <span className="font-medium text-muted-foreground">Keluhan: </span>
+                              <span className="font-medium text-muted-foreground">
+                                Keluhan:{' '}
+                              </span>
                               <span>"{encounter.complaint}"</span>
                             </div>
                           )}
@@ -456,7 +451,9 @@ export function ByokPasienPoliTab({
 
                         {/* Poliklinik Location */}
                         <td className="px-5 py-3.5 text-muted-foreground text-xs align-top pt-4">
-                          <span className="font-medium text-foreground">{encounter.locationName}</span>
+                          <span className="font-medium text-foreground">
+                            {encounter.locationName}
+                          </span>
                         </td>
 
                         {/* Status Badges matching dokter-screen.tsx */}
@@ -469,7 +466,9 @@ export function ByokPasienPoliTab({
                           ) : isInternalReferral ? (
                             <Badge className="bg-cyan-500/20 text-cyan-400 border-cyan-500/40 font-bold gap-1 text-[11px]">
                               <ArrowRight className="size-3" />
-                              Pindah ke Poli {encounter.referralTargetLocationName || encounter.referralTargetLocation}
+                              Pindah ke Poli{' '}
+                              {encounter.referralTargetLocationName ||
+                                encounter.referralTargetLocation}
                             </Badge>
                           ) : isReferralRejected ? (
                             <Badge
@@ -569,7 +568,11 @@ export function ByokPasienPoliTab({
                               className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-xs text-xs gap-1.5 cursor-pointer active:scale-95 transition"
                             >
                               <UserCheck className="size-3.5" />
-                              <span>{encounter.status === 'in-progress' ? 'Lanjutkan Periksa' : 'Periksa Pasien'}</span>
+                              <span>
+                                {encounter.status === 'in-progress'
+                                  ? 'Lanjutkan Periksa'
+                                  : 'Periksa Pasien'}
+                              </span>
                             </Button>
                           )}
                         </td>

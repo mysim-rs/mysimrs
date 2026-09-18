@@ -44,9 +44,9 @@ describe('Doctor AI Agent - LangGraph & LangChain State Machine', () => {
   })
 
   describe('LangGraph ReAct Execution Flows', () => {
-    it('executes direct match path in LangGraph for concise input', async () => {
+    it('executes direct match path in LangGraph for concise input with finalization', async () => {
       const result = await runDoctorAiAgentGraph({
-        userInput: 'Hipertensi tensi 140/90 nadi 82',
+        userInput: 'Hipertensi tensi 140/90 nadi 82, pemeriksaan selesai',
         encounter: {
           encounterId: 'enc-test-01',
           patientName: 'Budi Santoso',
@@ -67,10 +67,10 @@ describe('Doctor AI Agent - LangGraph & LangChain State Machine', () => {
       expect(stepTypes).toContain('decision') // Mikir
       expect(stepTypes).toContain('method') // Eksekusi
       expect(stepTypes).toContain('observation') // Observasi (Success)
-      expect(result.quickReplies.length).toBeGreaterThan(0)
+      expect(result.quickReplies.some((q) => q.label.includes('SATUSEHAT'))).toBe(true)
     })
 
-    it('executes autonomous self-correction loop in LangGraph for noisy/conversational input', async () => {
+    it('executes autonomous self-correction loop in LangGraph for noisy/conversational input (intermediate step without premature card)', async () => {
       const result = await runDoctorAiAgentGraph({
         userInput: 'Pasien mengeluh kepala sangat pusing berputar sejak kemarin dok tolong',
         encounter: {
@@ -80,9 +80,11 @@ describe('Doctor AI Agent - LangGraph & LangChain State Machine', () => {
         },
       })
 
-      expect(result.clinicalCard).toBeDefined()
-      expect(result.clinicalCard?.patientName).toBe('Siti Aminah')
-      expect(result.clinicalCard?.diagnosisCode).not.toBe('Z00.0')
+      // Intermediate step: clinical card should NOT appear prematurely, no SATUSEHAT save button
+      expect(result.clinicalCard).toBeNull()
+      expect(result.matchedIcd.length).toBeGreaterThan(0)
+      expect(result.matchedIcd[0].code).not.toBe('Z00.0')
+      expect(result.quickReplies.some((q) => q.label.includes('SATUSEHAT'))).toBe(false)
 
       const stepTypes = result.steps.map((s) => s.type)
       expect(stepTypes).toContain('decision') // Mikir

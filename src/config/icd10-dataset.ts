@@ -401,7 +401,7 @@ export const ICD10_DATASET: Icd10Item[] = [
     code: 'R42',
     name: 'Dizziness and giddiness',
     nameId: 'Vertigo / Kliyengan (Pusing Berputar)',
-    synonyms: ['vertigo', 'pusing berputar', 'kliyengan', 'tujuh keliling', 'dizziness'],
+    synonyms: ['vertigo', 'pusing berputar', 'kliyengan', 'tujuh keliling', 'dizziness', 'muter muter', 'pusing muter', 'pusing muter muter', 'kepala muter'],
   },
   {
     code: 'G40.9',
@@ -751,13 +751,28 @@ export const ICD10_DATASET: Icd10Item[] = [
   },
 ]
 
+const STOP_WORDS = new Set([
+  'pasien', 'mengeluh', 'keluhan', 'dok', 'dokter', 'tolong', 'sudah', 'sejak', 'kemarin', 'hari',
+  'dan', 'di', 'ke', 'dari', 'yang', 'ini', 'itu', 'dengan', 'untuk', 'pada', 'adalah', 'merasa',
+  'terasa', 'ada', 'mau', 'bisa', 'juga', 'saat', 'ketika', 'kalau', 'bila', 'sering', 'terus',
+  'selalu', 'badan', 'tubuh', 'kondisi', 'tampak', 'pemeriksaan', 'anamnesis', 'tanda', 'vital',
+])
+
 export function searchIcd10(query: string, limit = 12): Icd10Item[] {
   const cleanQuery = query.trim().toLowerCase()
   if (!cleanQuery) {
     return ICD10_DATASET.slice(0, limit)
   }
 
-  // Exact code match or prefix match gets highest score
+  // Tokenize query words
+  const rawTokens = cleanQuery
+    .replace(/[^\w\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 1)
+
+  const contentTokens = rawTokens.filter((w) => !STOP_WORDS.has(w))
+  const tokensToUse = contentTokens.length > 0 ? contentTokens : rawTokens
+
   const results: { item: Icd10Item; score: number }[] = []
 
   for (const item of ICD10_DATASET) {
@@ -768,30 +783,54 @@ export function searchIcd10(query: string, limit = 12): Icd10Item[] {
 
     let score = 0
 
+    // 1. Direct code exact / prefix
     if (code === cleanQuery) {
-      score += 100
+      score += 150
     } else if (code.startsWith(cleanQuery)) {
-      score += 80
+      score += 100
     } else if (code.includes(cleanQuery)) {
-      score += 50
+      score += 60
     }
 
+    // 2. Full phrase containment in name or synonyms
     if (nameId === cleanQuery || nameEn === cleanQuery) {
+      score += 120
+    } else if (cleanQuery.includes(nameId) || cleanQuery.includes(nameEn)) {
       score += 90
-    } else if (nameId.startsWith(cleanQuery) || nameEn.startsWith(cleanQuery)) {
-      score += 70
     } else if (nameId.includes(cleanQuery) || nameEn.includes(cleanQuery)) {
-      score += 40
+      score += 70
     }
 
     for (const syn of synonyms) {
       if (syn === cleanQuery) {
-        score += 85
-      } else if (syn.startsWith(cleanQuery)) {
-        score += 65
+        score += 110
+      } else if (cleanQuery.includes(syn)) {
+        // Query contains whole synonym phrase (e.g. "tujuh keliling", "buang air besar cair")
+        score += 85 + syn.length
       } else if (syn.includes(cleanQuery)) {
-        score += 35
+        score += 65
       }
+    }
+
+    // 3. Multi-token word overlap matching
+    let tokenMatches = 0
+    const targetCorpus = `${code} ${nameEn} ${nameId} ${synonyms.join(' ')}`.toLowerCase()
+
+    for (const token of tokensToUse) {
+      if (targetCorpus.includes(token)) {
+        tokenMatches += 1
+        score += 20
+        // Extra boost if token matches a discrete word
+        const words = targetCorpus.split(/[\s,()/-]+/)
+        if (words.includes(token)) {
+          score += 15
+        }
+      }
+    }
+
+    // Bonus for matching multiple tokens
+    if (tokensToUse.length > 1 && tokenMatches > 1) {
+      score += tokenMatches * 20
     }
 
     if (score > 0) {
