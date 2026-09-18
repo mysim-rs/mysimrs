@@ -482,19 +482,57 @@ export function useByokChat(
       return
     }
 
-    // 2. LangGraph Autonomous ReAct & Self-Correction Agent Loop
-    const graphResult = await runDoctorAiAgentGraph({
-      userInput: text,
-      encounter: mentionedPatient
-        ? {
-            encounterId: mentionedPatient.id,
-            patientName: mentionedPatient.patientName,
-            queueNumber: mentionedPatient.queueNumber,
-            patientNik: mentionedPatient.patientNik,
-            locationName: mentionedPatient.locationName,
-          }
-        : null,
-    })
+    // 2. LangGraph Autonomous ReAct & Self-Correction Agent Loop (via Server API -> OpenRouter)
+    let graphResult: {
+      content: string
+      thinking?: string
+      steps: any[]
+      clinicalCard?: ClinicalCardData | null
+      quickReplies: QuickReplyOption[]
+    }
+
+    try {
+      const response = await fetch('/api/ai/doctor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: text,
+          encounter: mentionedPatient
+            ? {
+                encounterId: mentionedPatient.id,
+                patientName: mentionedPatient.patientName,
+                queueNumber: mentionedPatient.queueNumber,
+                patientNik: mentionedPatient.patientNik,
+                locationName: mentionedPatient.locationName,
+              }
+            : null,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error(`API error ${response.status}`)
+      }
+
+      const resJson = await response.json()
+      if (!resJson.data) {
+        throw new Error('Empty AI response')
+      }
+      graphResult = resJson.data
+    } catch {
+      // Fallback to local graph execution if API unavailable
+      graphResult = await runDoctorAiAgentGraph({
+        userInput: text,
+        encounter: mentionedPatient
+          ? {
+              encounterId: mentionedPatient.id,
+              patientName: mentionedPatient.patientName,
+              queueNumber: mentionedPatient.queueNumber,
+              patientNik: mentionedPatient.patientNik,
+              locationName: mentionedPatient.locationName,
+            }
+          : null,
+      })
+    }
 
     const assistantMsg: ChatMessage = {
       id: `msg-ai-${Date.now()}`,

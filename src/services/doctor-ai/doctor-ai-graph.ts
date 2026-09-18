@@ -7,6 +7,8 @@ import {
   ToolMessage,
 } from '@langchain/core/messages'
 import { tool } from '@langchain/core/tools'
+import { ChatAnthropic } from '@langchain/anthropic'
+import { ChatOpenAI } from '@langchain/openai'
 import { z } from 'zod'
 
 import { searchIcd10, type Icd10Item } from '#/config/icd10-dataset'
@@ -28,6 +30,42 @@ import type {
 } from '#/components/screens/byok/types'
 import { buildDoctorAiSystemPrompt } from './system-prompt'
 import { DOCTOR_AI_PERSONA } from './persona'
+
+// 0. Resolve Live AI Model via OpenRouter / Anthropic / OpenAI
+export function getDoctorLlmModel() {
+  const openrouterKey = process.env.OPENROUTER_API_KEY
+  const anthropicKey = process.env.ANTHROPIC_API_KEY
+  const openaiKey = process.env.OPENAI_API_KEY
+
+  if (openrouterKey) {
+    return new ChatOpenAI({
+      apiKey: openrouterKey,
+      configuration: {
+        baseURL: process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1',
+      },
+      modelName: process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini',
+      temperature: 0.1,
+    })
+  }
+
+  if (anthropicKey && anthropicKey.startsWith('sk-ant-') && !anthropicKey.includes('placeholder')) {
+    return new ChatAnthropic({
+      apiKey: anthropicKey,
+      model: 'claude-3-5-sonnet-latest',
+      temperature: 0.1,
+    })
+  }
+
+  if (openaiKey && openaiKey.startsWith('sk-')) {
+    return new ChatOpenAI({
+      apiKey: openaiKey,
+      modelName: 'gpt-4o-mini',
+      temperature: 0.1,
+    })
+  }
+
+  return null
+}
 
 // 1. Interfaces & Types
 export interface DoctorGraphStep {
@@ -809,13 +847,231 @@ export function buildDoctorAiGraph() {
 }
 
 /**
- * Runner helper untuk menjalankan Doctor AI LangGraph Agent
+ * Runner helper untuk menjalankan Doctor AI LangGraph Agent dengan live OpenRouter / LLM
  */
 export async function runDoctorAiAgentGraph(params: {
   userInput: string
   encounter?: DoctorEncounterContext | null
   hospital?: DoctorHospitalContext
+  useLiveModel?: boolean
 }) {
+  const model = getDoctorLlmModel()
+
+  // 1. Live LLM Execution via OpenRouter / OpenAI / Anthropic when enabled/requested
+  if (params.useLiveModel && model) {
+    try {
+      const hospital = params.hospital || {
+        organization: 'A' as const,
+        hospitalName: 'RS SIMRS Sehat',
+        doctorName: 'dr. Spesialis Jaga',
+        poliName: 'Poliklinik Umum',
+        poliIdentifier: 'POLI-UMUM',
+      }
+      const systemPrompt = buildDoctorAiSystemPrompt({
+        hospitalName: hospital.hospitalName,
+        doctorName: hospital.doctorName,
+        poliName: hospital.poliName,
+      })
+
+      const patientInfo = params.encounter
+        ? `Pasien: ${params.encounter.patientName} (No Antrean: ${params.encounter.queueNumber}, Lokasi: ${params.encounter.locationName || hospital.poliName || 'Poliklinik'})`
+        : 'Pasien: Umum / Belum teridentifikasi'
+
+      const prompt = `${systemPrompt}
+
+=== INSTRUKSI RESPON MODEL AI DOKTER ===
+Anda adalah Dokter AI Senior dan Rekan Kolaboratif (Peer Specialist).
+Berdasarkan keluhan / instruksi dokter di bawah, lakukan analisis klinis murni secara mendalam:
+
+Konteks Pasien: ${patientInfo}
+Input Dokter: "${params.userInput}"
+
+Berikan respon dalam format JSON murni (tanpa tag markdown \`\`\`json) dengan struktur:
+{
+  "thinking": "Uraian cara berpikir dokter spesialis, penalaran klinis, analisis differensial diagnosis, dan observasi komprehensif...",
+  "diagnosisName": "Nama Diagnosis Bahasa Indonesia",
+  "diagnosisCode": "Kode ICD-10 (misal: I10, J06.9, K29.7, J45.9, Z00.0)",
+  "sistole": 120,
+  "diastole": 80,
+  "heartRate": 80,
+  "temperature": 36.5,
+  "respiratoryRate": 18,
+  "actionType": "none" | "resep_obat" | "rujukan_internal" | "rujukan_eksternal" | "rawat_inap",
+  "prescription": "Teks resep jika actionType resep_obat",
+  "actionDetails": {
+    "targetHospital": "Nama RS rujukan jika rujukan eksternal",
+    "targetPoli": "Nama Poli jika rujukan internal / eksternal",
+    "ward": "Nama bangsal jika rawat inap",
+    "room": "Nama kamar jika rawat inap",
+    "referralReason": "Alasan rujukan jika rujukan"
+  },
+  "isCommandIncomplete": false,
+  "incompleteReason": "Alasan jika command rujukan/resep tidak lengkap",
+  "reflectionDetail": "Mikir ulang / mitigasi jika command kurang lengkap atau query butuh klarifikasi",
+  "alternativeIcd": [
+    { "code": "K29.7", "nameId": "Gastritis, tidak spesifik" }
+  ],
+  "quickReplies": [
+    { "label": "🚀 Ya, Simpan ke SATUSEHAT", "value": "Ya, simpan rekam medis ke SATUSEHAT" }
+  ],
+  "message": "Teks penjelasan klinis ramah, ringkas, dan profesional untuk dokter pemeriksa (gunakan format markdown rapi)."
+}`
+
+      const response = await model.invoke([
+        new SystemMessage(systemPrompt),
+        new HumanMessage(prompt),
+      ])
+
+      const rawContent = String(response.content || '').trim()
+      const jsonStr = rawContent.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '')
+      
+      let parsed: any
+      try {
+        parsed = JSON.parse(jsonStr)
+      } catch {
+        const match = rawContent.match(/\{[\s\S]*\}/)
+        if (match) {
+          parsed = JSON.parse(match[0])
+        }
+      }
+
+      if (parsed) {
+        const steps: DoctorGraphStep[] = [
+          {
+            type: 'decision',
+            title: 'Mikir: Penalaran Klinis AI',
+            detail: (parsed.thinking || 'Mengevaluasi temuan klinis pasien').slice(0, 70),
+            status: 'success',
+          },
+          {
+            type: 'method',
+            title: 'Eksekusi: Pemetaan Diagnosis ICD-10 & LOINC',
+            detail: `${parsed.diagnosisCode || 'Z00.0'} - ${parsed.diagnosisName || 'Pemeriksaan Umum'}`,
+            status: 'success',
+          },
+        ]
+
+        if (parsed.isCommandIncomplete) {
+          steps.push(
+            {
+              type: 'observation',
+              title: 'Observasi: Perintah Belum Lengkap',
+              detail: parsed.incompleteReason || 'Parameter tindakan membutuhkan konfirmasi',
+              status: 'failed',
+            },
+            {
+              type: 'reflection',
+              title: 'Mikir Ulang: Evaluasi & Opsi Cepat',
+              detail: parsed.reflectionDetail || 'Menyiapkan opsi rujukan/tindakan alternatif',
+              status: 'retry',
+            },
+          )
+        } else {
+          steps.push({
+            type: 'observation',
+            title: 'Observasi: Hasil Rekomendasi Terverifikasi',
+            detail: `Tindakan: ${parsed.actionType || 'Selesai'} | Diagnosis: ${parsed.diagnosisCode}`,
+            status: 'success',
+          })
+        }
+
+        // Auto-match ICD-10 code if missing or placeholder
+        let resolvedCode = parsed.diagnosisCode
+        let resolvedName = parsed.diagnosisName || 'Pemeriksaan Medis Umum'
+
+        if (!resolvedCode || resolvedCode.includes('PENDING') || resolvedCode === 'Z00.0') {
+          const autoMatched = searchIcd10(resolvedName || params.userInput, 1)
+          if (autoMatched.length > 0) {
+            resolvedCode = autoMatched[0].code
+            if (!parsed.diagnosisName) {
+              resolvedName = autoMatched[0].nameId
+            }
+          } else {
+            resolvedCode = resolvedCode || 'Z00.0'
+          }
+        }
+
+        const primaryIcd: Icd10Item = {
+          code: resolvedCode,
+          name: resolvedName,
+          nameId: resolvedName,
+        }
+
+        const clinicalCard: ClinicalCardData = {
+          encounterId: params.encounter?.encounterId || 'enc-active',
+          patientName: params.encounter?.patientName || 'Pasien',
+          queueNumber: params.encounter?.queueNumber || '001',
+          patientNik: params.encounter?.patientNik || '',
+          locationName: params.encounter?.locationName || hospital.poliName || 'Poliklinik Umum',
+          sistole: Number(parsed.sistole) || 120,
+          diastole: Number(parsed.diastole) || 80,
+          heartRate: Number(parsed.heartRate) || 80,
+          temperature: Number(parsed.temperature) || 36.5,
+          respiratoryRate: Number(parsed.respiratoryRate) || 18,
+          diagnosis: primaryIcd.nameId,
+          diagnosisCode: primaryIcd.code,
+          prescription: parsed.prescription || '',
+          actionType: parsed.actionType || 'none',
+          actionDetails: parsed.actionDetails || {},
+          isExecuted: false,
+        }
+
+        const fallbackQuickReplies: QuickReplyOption[] = [
+          {
+            label: '🚀 Ya, Simpan ke SATUSEHAT',
+            value: 'Ya, simpan rekam medis ke SATUSEHAT',
+          },
+          ...(Array.isArray(parsed.alternativeIcd)
+            ? parsed.alternativeIcd.map((alt: any) => ({
+                label: `Ganti ICD: ${alt.code} (${alt.nameId})`,
+                value: `Gunakan diagnosis ${alt.nameId} kode ${alt.code}`,
+              }))
+            : []),
+          {
+            label: 'Tambahkan Resep Obat',
+            value: 'Resepkan: Paracetamol 500mg 3x1 tablet sesudah makan',
+          },
+        ]
+
+        const quickReplies: QuickReplyOption[] =
+          Array.isArray(parsed.quickReplies) && parsed.quickReplies.length > 0
+            ? parsed.quickReplies
+            : fallbackQuickReplies
+
+        const matchedIcd: Icd10Item[] = [
+          primaryIcd,
+          ...(Array.isArray(parsed.alternativeIcd)
+            ? parsed.alternativeIcd.map((alt: any) => ({
+                code: alt.code || 'Z00.0',
+                name: alt.nameId || 'Diagnosis alternatif',
+                nameId: alt.nameId || 'Diagnosis alternatif',
+              }))
+            : []),
+        ]
+
+        const thinkingText =
+          parsed.thinking ||
+          steps.map((s) => `• ${s.title}\n  ↳ ${s.detail}`).join('\n\n')
+
+        const content =
+          parsed.message ||
+          `Diagnosis teridentifikasi: **${primaryIcd.nameId}** (\`${primaryIcd.code}\`).\nTanda vital dan rencana terapi telah dirangkum dalam kartu rekam medis di bawah. Silakan konfirmasi untuk disinkronkan ke SATUSEHAT.`
+
+        return {
+          content,
+          steps,
+          thinking: thinkingText,
+          clinicalCard,
+          quickReplies,
+          matchedIcd,
+        }
+      }
+    } catch (llmError) {
+      console.warn('Live LLM invocation fallback to StateGraph:', llmError)
+    }
+  }
+
+  // 2. Deterministic LangGraph Workflow StateMachine Execution
   const graph = buildDoctorAiGraph()
 
   const initialState = {

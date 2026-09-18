@@ -27,6 +27,7 @@ import { Route as ByokPoliIdRouteImport } from './routes/byok.$poliId'
 import { Route as DoctorPoliIdRouteImport } from './routes/doctor.$poliId'
 import { Route as DokterPoliIdRouteImport } from './routes/dokter.$poliId'
 import { Route as ApiAiChatRouteImport } from './routes/api/ai/chat'
+import { Route as ApiAiDoctorRouteImport } from './routes/api/ai/doctor'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiEncountersIndexRouteImport } from './routes/api/encounters/index'
 import { Route as ApiEncountersEncounterIdRouteImport } from './routes/api/encounters/$encounterId'
@@ -136,6 +137,11 @@ const DokterPoliIdRoute = DokterPoliIdRouteImport.update({
 const ApiAiChatRoute = ApiAiChatRouteImport.update({
   id: '/api/ai/chat',
   path: '/api/ai/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiDoctorRoute = ApiAiDoctorRouteImport.update({
+  id: '/api/ai/doctor',
+  path: '/api/ai/doctor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -266,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/doctor/$poliId': typeof DoctorPoliIdRoute
   '/dokter/$poliId': typeof DokterPoliIdRoute
   '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/doctor': typeof ApiAiDoctorRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
@@ -306,6 +313,7 @@ export interface FileRoutesByTo {
   '/doctor/$poliId': typeof DoctorPoliIdRoute
   '/dokter/$poliId': typeof DokterPoliIdRoute
   '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/doctor': typeof ApiAiDoctorRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
@@ -347,6 +355,7 @@ export interface FileRoutesById {
   '/doctor/$poliId': typeof DoctorPoliIdRoute
   '/dokter/$poliId': typeof DokterPoliIdRoute
   '/api/ai/chat': typeof ApiAiChatRoute
+  '/api/ai/doctor': typeof ApiAiDoctorRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
@@ -389,6 +398,7 @@ export interface FileRouteTypes {
     | '/doctor/$poliId'
     | '/dokter/$poliId'
     | '/api/ai/chat'
+    | '/api/ai/doctor'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
@@ -429,6 +439,7 @@ export interface FileRouteTypes {
     | '/doctor/$poliId'
     | '/dokter/$poliId'
     | '/api/ai/chat'
+    | '/api/ai/doctor'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
@@ -469,6 +480,7 @@ export interface FileRouteTypes {
     | '/doctor/$poliId'
     | '/dokter/$poliId'
     | '/api/ai/chat'
+    | '/api/ai/doctor'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
@@ -507,6 +519,7 @@ export interface RootRouteChildren {
   PerawatRoute: typeof PerawatRoute
   RujukanRoute: typeof RujukanRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
+  ApiAiDoctorRoute: typeof ApiAiDoctorRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiEncountersEncounterIdRoute: typeof ApiEncountersEncounterIdRoute
   ApiEncountersAssessmentRoute: typeof ApiEncountersAssessmentRoute
@@ -655,6 +668,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ai/chat'
       fullPath: '/api/ai/chat'
       preLoaderRoute: typeof ApiAiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/doctor': {
+      id: '/api/ai/doctor'
+      path: '/api/ai/doctor'
+      fullPath: '/api/ai/doctor'
+      preLoaderRoute: typeof ApiAiDoctorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -848,6 +868,7 @@ const rootRouteChildren: RootRouteChildren = {
   PerawatRoute: PerawatRoute,
   RujukanRoute: RujukanRoute,
   ApiAiChatRoute: ApiAiChatRoute,
+  ApiAiDoctorRoute: ApiAiDoctorRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiEncountersEncounterIdRoute: ApiEncountersEncounterIdRoute,
   ApiEncountersAssessmentRoute: ApiEncountersAssessmentRoute,
