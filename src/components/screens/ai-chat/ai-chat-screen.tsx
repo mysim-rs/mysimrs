@@ -55,10 +55,20 @@ export function AiChatScreen() {
   const [initializing, setInitializing] = useState(true)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
+
+  // Auto-resize textarea container upward when typing new lines
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto'
+      const nextHeight = Math.min(textareaRef.current.scrollHeight, 180)
+      textareaRef.current.style.height = `${Math.max(nextHeight, 28)}px`
+    }
+  }, [inputValue])
 
   // 1. Initialize tenant & conversation from localStorage / host
   useEffect(() => {
@@ -882,6 +892,7 @@ export function AiChatScreen() {
             }}
           >
             <textarea
+              ref={textareaRef}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={(e) => {
@@ -893,7 +904,7 @@ export function AiChatScreen() {
               rows={1}
               placeholder="Ketik pesan atau keluhan Anda... (Shift + Enter untuk baris baru)"
               disabled={loading}
-              className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-300 focus:outline-hidden font-sans px-1 py-1 resize-none max-h-32 overflow-y-auto leading-relaxed"
+              className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-300 focus:outline-hidden font-sans px-1 py-1 resize-none overflow-y-auto leading-relaxed max-h-44 min-h-[28px]"
             />
 
             <div className="flex items-center gap-2 pb-0.5">
