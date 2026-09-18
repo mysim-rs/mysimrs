@@ -1,4 +1,4 @@
-import { Hospital, LogIn, RotateCcw } from 'lucide-react'
+import { Building2, LogIn, RotateCcw } from 'lucide-react'
 import type { TenantInfo } from '#/lib/tenant'
 
 interface AiChatHeaderProps {
@@ -13,35 +13,29 @@ export function AiChatHeader({
   onResetChat,
 }: AiChatHeaderProps) {
   return (
-    <header
-      className="shrink-0 flex items-center justify-between px-3.5 py-3 shadow-sm select-none z-10"
-      style={{ background: '#535353' }}
-    >
-      <div className="flex items-center gap-3.5">
-        {/* Avatar circle matching #D9D9D9 */}
-        <div
-          className="flex size-10 items-center justify-center rounded-full shrink-0 shadow-inner"
-          style={{ background: '#D9D9D9' }}
-        >
-          <Hospital className="size-5 text-slate-700" />
+    <header className="shrink-0 h-16 border-b border-border/80 bg-background/80 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shadow-2xs select-none z-20">
+      {/* Left Branding */}
+      <div className="flex items-center gap-3">
+        <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-2xs shrink-0">
+          <Building2 className="size-5" />
         </div>
 
-        <div className="text-lg sm:text-xl font-bold tracking-tight text-white leading-tight">
+        <div className="text-base sm:text-lg font-bold tracking-tight text-foreground leading-tight">
           {tenant.name}
         </div>
       </div>
 
-      {/* Top Right Actions: Tenant Switcher + Reset + Login Staf */}
+      {/* Right Actions: Tenant Switcher, Reset, Login */}
       <div className="flex items-center gap-2">
-        {/* Quick Subdomain / Org Selector */}
-        <div className="hidden sm:flex items-center rounded-full bg-slate-700/60 p-0.5 border border-slate-600 text-xs">
+        {/* Quick Tenant Switcher */}
+        <div className="flex items-center rounded-xl bg-muted/60 p-1 border border-border/80 text-xs">
           <button
             type="button"
             onClick={() => onSwitchTenant('A')}
-            className={`rounded-full px-2.5 py-1 font-bold transition ${
+            className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
               tenant.organization === 'A'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-300 hover:text-white'
+                ? 'bg-primary text-primary-foreground shadow-2xs'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             RS A
@@ -49,28 +43,31 @@ export function AiChatHeader({
           <button
             type="button"
             onClick={() => onSwitchTenant('B')}
-            className={`rounded-full px-2.5 py-1 font-bold transition ${
+            className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
               tenant.organization === 'B'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-300 hover:text-white'
+                ? 'bg-primary text-primary-foreground shadow-2xs'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             RS B
           </button>
         </div>
 
+        {/* Reset Chat Button */}
         <button
           type="button"
           onClick={onResetChat}
           title="Mulai Sesi Chat Baru"
-          className="rounded-full p-2 text-slate-300 hover:bg-slate-600 hover:text-white transition"
+          aria-label="Mulai Sesi Chat Baru"
+          className="flex size-9 items-center justify-center rounded-xl border border-border/80 bg-background text-muted-foreground hover:bg-muted hover:text-foreground transition shadow-2xs cursor-pointer"
         >
           <RotateCcw className="size-4" />
         </button>
 
+        {/* Login Staff Link */}
         <a
           href="/login"
-          className="flex items-center gap-1.5 rounded-full bg-slate-600/80 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-700 transition border border-slate-500 shadow-xs"
+          className="flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition shadow-2xs"
         >
           <LogIn className="size-3.5" />
           <span className="hidden sm:inline">Login Petugas</span>

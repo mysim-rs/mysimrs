@@ -28,10 +28,7 @@ export function AiChatScreen() {
   } = useAiChat()
 
   return (
-    <div
-      className="flex h-screen w-full flex-col font-sans overflow-hidden"
-      style={{ background: '#EFFFEA' }}
-    >
+    <div className="flex h-screen w-full flex-col font-sans overflow-hidden bg-background text-foreground relative">
       {/* Top Header */}
       <AiChatHeader
         tenant={tenant}
@@ -43,9 +40,11 @@ export function AiChatScreen() {
       <main className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 space-y-4">
         <div className="mx-auto max-w-4xl space-y-4">
           {initializing ? (
-            <div className="flex min-h-64 flex-col items-center justify-center gap-2 text-slate-500">
-              <div className="size-8 rounded-full animate-spin border-2 border-slate-400 border-t-transparent" />
-              <p className="text-xs">Menghubungkan ke Asisten Medis {tenant.shortName}...</p>
+            <div className="flex min-h-64 flex-col items-center justify-center gap-2 text-muted-foreground">
+              <div className="size-8 rounded-full animate-spin border-2 border-primary border-t-transparent" />
+              <p className="text-xs">
+                Menghubungkan ke Asisten Medis {tenant.shortName}...
+              </p>
             </div>
           ) : (
             messages.map((msg) => (
@@ -64,23 +63,22 @@ export function AiChatScreen() {
           {loading && (
             <Message from="assistant" className="animate-fade-in">
               <MessageAvatar
-                style={{ background: '#D9D9D9' }}
-                fallback={<Bot className="size-4 text-slate-700" />}
+                className="bg-primary/10 text-primary border border-primary/20"
+                fallback={<Bot className="size-4 text-primary" />}
               />
 
               <MessageContainer from="assistant">
                 <MessageContent
                   from="assistant"
-                  className="flex items-center gap-2.5"
-                  style={{ background: '#535353' }}
+                  className="flex items-center gap-2.5 bg-card text-foreground border border-border/70"
                 >
-                  <Sparkles className="size-4 text-emerald-400 animate-pulse shrink-0" />
-                  <span className="text-slate-200 flex items-center gap-1.5 text-xs sm:text-sm">
+                  <Sparkles className="size-4 text-primary animate-pulse shrink-0" />
+                  <span className="text-muted-foreground flex items-center gap-1.5 text-xs sm:text-sm">
                     Sedang berpikir
                     <span className="inline-flex items-center gap-1 ml-0.5">
-                      <span className="size-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.3s]"></span>
-                      <span className="size-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.15s]"></span>
-                      <span className="size-1.5 rounded-full bg-emerald-400 animate-bounce"></span>
+                      <span className="size-1.5 rounded-full bg-primary animate-bounce [animation-delay:-0.3s]"></span>
+                      <span className="size-1.5 rounded-full bg-primary animate-bounce [animation-delay:-0.15s]"></span>
+                      <span className="size-1.5 rounded-full bg-primary animate-bounce"></span>
                     </span>
                   </span>
                 </MessageContent>
