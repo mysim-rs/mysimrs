@@ -91,11 +91,21 @@ export const LOINC_VITAL_SIGNS = {
  * 2. Tool: Kirim Resep Obat ke Antrian Farmasi SIMRS (MedicationRequest SATUSEHAT)
  */
 export async function toolKirimResepFarmasi(params: {
-  encounter: EncounterItem
-  prescription: string
+  encounter?: EncounterItem
+  encounterId?: string
+  patientName?: string
+  prescription?: string
+  prescriptionText?: string
   diagnosis?: string
   diagnosisCode?: string
   vitalSigns?: {
+    sistole?: number
+    diastole?: number
+    heartRate?: number
+    temperature?: number
+    respiratoryRate?: number
+  }
+  vitals?: {
     sistole?: number
     diastole?: number
     heartRate?: number
@@ -104,31 +114,36 @@ export async function toolKirimResepFarmasi(params: {
   }
   notes?: string
 }) {
+  const encId = params.encounter?.id || params.encounterId!
+  const patName = params.encounter?.patientName || params.patientName || 'Pasien'
+  const rx = params.prescription || params.prescriptionText || ''
+  const vs = params.vitalSigns || params.vitals
+
   const result = await submitAssessment({
-    encounterId: params.encounter.id,
+    encounterId: encId,
     assessment: {
-      sistole: params.vitalSigns?.sistole ?? 120,
-      diastole: params.vitalSigns?.diastole ?? 80,
-      heartRate: params.vitalSigns?.heartRate ?? 80,
-      temperature: params.vitalSigns?.temperature ?? 36.5,
-      respiratoryRate: params.vitalSigns?.respiratoryRate ?? 18,
-      diagnosis: params.diagnosis || params.encounter.complaint || 'Pemeriksaan Klinis',
+      sistole: vs?.sistole ?? 120,
+      diastole: vs?.diastole ?? 80,
+      heartRate: vs?.heartRate ?? 80,
+      temperature: vs?.temperature ?? 36.5,
+      respiratoryRate: vs?.respiratoryRate ?? 18,
+      diagnosis: params.diagnosis || params.encounter?.complaint || 'Pemeriksaan Klinis',
       diagnosisCode: params.diagnosisCode || 'Z00.0',
-      notes: params.notes || `Resep Obat: ${params.prescription}`,
+      notes: params.notes || `Resep Obat: ${rx}`,
     },
     actionType: 'resep_obat',
     actionDetails: {
-      prescription: params.prescription,
+      prescription: rx,
     },
   })
 
   broadcastQueueUpdate({
     type: 'QUEUE_UPDATED',
-    encounterId: params.encounter.id,
-    patientName: params.encounter.patientName,
+    encounterId: encId,
+    patientName: patName,
   })
 
-  toast.success(`Resep untuk ${params.encounter.patientName} berhasil dikirim ke Antrian Farmasi!`)
+  toast.success(`Resep untuk ${patName} berhasil dikirim ke Antrian Farmasi!`)
   return result
 }
 
@@ -136,9 +151,11 @@ export async function toolKirimResepFarmasi(params: {
  * 3. Tool: Rujukan Internal Antar Poliklinik (ServiceRequest SATUSEHAT)
  */
 export async function toolRujukanInternal(params: {
-  encounter: EncounterItem
+  encounter?: EncounterItem
+  encounterId?: string
+  patientName?: string
   targetPoli: string
-  referralReason: string
+  referralReason?: string
   schedule?: string
   diagnosis?: string
   diagnosisCode?: string
@@ -149,35 +166,47 @@ export async function toolRujukanInternal(params: {
     temperature?: number
     respiratoryRate?: number
   }
+  vitals?: {
+    sistole?: number
+    diastole?: number
+    heartRate?: number
+    temperature?: number
+    respiratoryRate?: number
+  }
 }) {
+  const encId = params.encounter?.id || params.encounterId!
+  const patName = params.encounter?.patientName || params.patientName || 'Pasien'
+  const vs = params.vitalSigns || params.vitals
+  const reason = params.referralReason || 'Konsultasi internal poliklinik'
   const sched = params.schedule || new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+
   const result = await submitAssessment({
-    encounterId: params.encounter.id,
+    encounterId: encId,
     assessment: {
-      sistole: params.vitalSigns?.sistole ?? 120,
-      diastole: params.vitalSigns?.diastole ?? 80,
-      heartRate: params.vitalSigns?.heartRate ?? 80,
-      temperature: params.vitalSigns?.temperature ?? 36.5,
-      respiratoryRate: params.vitalSigns?.respiratoryRate ?? 18,
+      sistole: vs?.sistole ?? 120,
+      diastole: vs?.diastole ?? 80,
+      heartRate: vs?.heartRate ?? 80,
+      temperature: vs?.temperature ?? 36.5,
+      respiratoryRate: vs?.respiratoryRate ?? 18,
       diagnosis: params.diagnosis || 'Konsul Internal Poliklinik',
       diagnosisCode: params.diagnosisCode || 'Z00.0',
-      notes: `Rujukan Internal ke ${params.targetPoli}: ${params.referralReason}`,
+      notes: `Rujukan Internal ke ${params.targetPoli}: ${reason}`,
     },
     actionType: 'rujukan_internal',
     actionDetails: {
       targetPoli: params.targetPoli,
-      referralReason: params.referralReason,
+      referralReason: reason,
       schedule: sched,
     },
   })
 
   broadcastQueueUpdate({
     type: 'QUEUE_UPDATED',
-    encounterId: params.encounter.id,
-    patientName: params.encounter.patientName,
+    encounterId: encId,
+    patientName: patName,
   })
 
-  toast.success(`Rujukan internal pasien ${params.encounter.patientName} ke ${params.targetPoli} berhasil dibuat!`)
+  toast.success(`Rujukan internal pasien ${patName} ke ${params.targetPoli} berhasil dibuat!`)
   return result
 }
 
@@ -185,10 +214,12 @@ export async function toolRujukanInternal(params: {
  * 4. Tool: Rujukan Eksternal Antar Rumah Sakit (ServiceRequest SATUSEHAT Kemenkes)
  */
 export async function toolRujukanEksternal(params: {
-  encounter: EncounterItem
+  encounter?: EncounterItem
+  encounterId?: string
+  patientName?: string
   targetHospital: string
   targetPoli: string
-  referralReason: string
+  referralReason?: string
   schedule?: string
   diagnosis?: string
   diagnosisCode?: string
@@ -199,36 +230,48 @@ export async function toolRujukanEksternal(params: {
     temperature?: number
     respiratoryRate?: number
   }
+  vitals?: {
+    sistole?: number
+    diastole?: number
+    heartRate?: number
+    temperature?: number
+    respiratoryRate?: number
+  }
 }) {
+  const encId = params.encounter?.id || params.encounterId!
+  const patName = params.encounter?.patientName || params.patientName || 'Pasien'
+  const vs = params.vitalSigns || params.vitals
+  const reason = params.referralReason || 'Rujukan spesialisasi lanjutan'
   const sched = params.schedule || new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+
   const result = await submitAssessment({
-    encounterId: params.encounter.id,
+    encounterId: encId,
     assessment: {
-      sistole: params.vitalSigns?.sistole ?? 120,
-      diastole: params.vitalSigns?.diastole ?? 80,
-      heartRate: params.vitalSigns?.heartRate ?? 80,
-      temperature: params.vitalSigns?.temperature ?? 36.5,
-      respiratoryRate: params.vitalSigns?.respiratoryRate ?? 18,
+      sistole: vs?.sistole ?? 120,
+      diastole: vs?.diastole ?? 80,
+      heartRate: vs?.heartRate ?? 80,
+      temperature: vs?.temperature ?? 36.5,
+      respiratoryRate: vs?.respiratoryRate ?? 18,
       diagnosis: params.diagnosis || 'Rujukan Faskes Lanjutan',
       diagnosisCode: params.diagnosisCode || 'Z00.0',
-      notes: `Rujukan Eksternal ke ${params.targetHospital} (${params.targetPoli}): ${params.referralReason}`,
+      notes: `Rujukan Eksternal ke ${params.targetHospital} (${params.targetPoli}): ${reason}`,
     },
     actionType: 'rujukan_eksternal',
     actionDetails: {
       targetHospital: params.targetHospital,
       targetPoli: params.targetPoli,
-      referralReason: params.referralReason,
+      referralReason: reason,
       schedule: sched,
     },
   })
 
   broadcastQueueUpdate({
     type: 'QUEUE_UPDATED',
-    encounterId: params.encounter.id,
-    patientName: params.encounter.patientName,
+    encounterId: encId,
+    patientName: patName,
   })
 
-  toast.success(`Rujukan eksternal pasien ${params.encounter.patientName} ke ${params.targetHospital} berhasil dikirim!`)
+  toast.success(`Rujukan eksternal pasien ${patName} ke ${params.targetHospital} berhasil dikirim!`)
   return result
 }
 
@@ -236,7 +279,9 @@ export async function toolRujukanEksternal(params: {
  * 5. Tool: Kirim Pasien ke Rawat Inap / Opname (Encounter Inpatient SATUSEHAT)
  */
 export async function toolKirimRawatInap(params: {
-  encounter: EncounterItem
+  encounter?: EncounterItem
+  encounterId?: string
+  patientName?: string
   ward: string
   room?: string
   diagnosis?: string
@@ -249,15 +294,26 @@ export async function toolKirimRawatInap(params: {
     temperature?: number
     respiratoryRate?: number
   }
+  vitals?: {
+    sistole?: number
+    diastole?: number
+    heartRate?: number
+    temperature?: number
+    respiratoryRate?: number
+  }
 }) {
+  const encId = params.encounter?.id || params.encounterId!
+  const patName = params.encounter?.patientName || params.patientName || 'Pasien'
+  const vs = params.vitalSigns || params.vitals
+
   const result = await submitAssessment({
-    encounterId: params.encounter.id,
+    encounterId: encId,
     assessment: {
-      sistole: params.vitalSigns?.sistole ?? 120,
-      diastole: params.vitalSigns?.diastole ?? 80,
-      heartRate: params.vitalSigns?.heartRate ?? 80,
-      temperature: params.vitalSigns?.temperature ?? 36.5,
-      respiratoryRate: params.vitalSigns?.respiratoryRate ?? 18,
+      sistole: vs?.sistole ?? 120,
+      diastole: vs?.diastole ?? 80,
+      heartRate: vs?.heartRate ?? 80,
+      temperature: vs?.temperature ?? 36.5,
+      respiratoryRate: vs?.respiratoryRate ?? 18,
       diagnosis: params.diagnosis || 'Indikasi Rawat Inap',
       diagnosisCode: params.diagnosisCode || 'Z00.0',
       notes: params.notes || `Instruksi Rawat Inap di ${params.ward}`,
@@ -272,11 +328,11 @@ export async function toolKirimRawatInap(params: {
 
   broadcastQueueUpdate({
     type: 'QUEUE_UPDATED',
-    encounterId: params.encounter.id,
-    patientName: params.encounter.patientName,
+    encounterId: encId,
+    patientName: patName,
   })
 
-  toast.success(`Pasien ${params.encounter.patientName} berhasil didaftarkan ke Rawat Inap (${params.ward})!`)
+  toast.success(`Pasien ${patName} berhasil didaftarkan ke Rawat Inap (${params.ward})!`)
   return result
 }
 
@@ -284,7 +340,9 @@ export async function toolKirimRawatInap(params: {
  * 6. Tool: Selesaikan Pasien / Pulang (Discharge Disposition SATUSEHAT)
  */
 export async function toolSelesaikanPasien(params: {
-  encounter: EncounterItem
+  encounter?: EncounterItem
+  encounterId?: string
+  patientName?: string
   diagnosis?: string
   diagnosisCode?: string
   notes?: string
@@ -295,16 +353,27 @@ export async function toolSelesaikanPasien(params: {
     temperature?: number
     respiratoryRate?: number
   }
+  vitals?: {
+    sistole?: number
+    diastole?: number
+    heartRate?: number
+    temperature?: number
+    respiratoryRate?: number
+  }
 }) {
+  const encId = params.encounter?.id || params.encounterId!
+  const patName = params.encounter?.patientName || params.patientName || 'Pasien'
+  const vs = params.vitalSigns || params.vitals
+
   const result = await submitAssessment({
-    encounterId: params.encounter.id,
+    encounterId: encId,
     assessment: {
-      sistole: params.vitalSigns?.sistole ?? 120,
-      diastole: params.vitalSigns?.diastole ?? 80,
-      heartRate: params.vitalSigns?.heartRate ?? 80,
-      temperature: params.vitalSigns?.temperature ?? 36.5,
-      respiratoryRate: params.vitalSigns?.respiratoryRate ?? 18,
-      diagnosis: params.diagnosis || params.encounter.complaint || 'Pemeriksaan Selesai',
+      sistole: vs?.sistole ?? 120,
+      diastole: vs?.diastole ?? 80,
+      heartRate: vs?.heartRate ?? 80,
+      temperature: vs?.temperature ?? 36.5,
+      respiratoryRate: vs?.respiratoryRate ?? 18,
+      diagnosis: params.diagnosis || params.encounter?.complaint || 'Pemeriksaan Selesai',
       diagnosisCode: params.diagnosisCode || 'Z00.0',
       notes: params.notes || 'Pemeriksaan poliklinik selesai. Pasien pulang.',
     },
@@ -313,11 +382,11 @@ export async function toolSelesaikanPasien(params: {
 
   broadcastQueueUpdate({
     type: 'QUEUE_UPDATED',
-    encounterId: params.encounter.id,
-    patientName: params.encounter.patientName,
+    encounterId: encId,
+    patientName: patName,
   })
 
-  toast.success(`Pemeriksaan pasien ${params.encounter.patientName} selesai & tersinkron ke SATUSEHAT!`)
+  toast.success(`Pemeriksaan pasien ${patName} selesai & tersinkron ke SATUSEHAT!`)
   return result
 }
 

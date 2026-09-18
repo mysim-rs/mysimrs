@@ -497,7 +497,17 @@ export function buildDoctorAiGraph() {
           : lower.includes('kariadi')
             ? 'RSUP Dr. Kariadi'
             : 'RS B (Fasilitas Rujukan)',
-        targetPoli: 'POLI-PENYAKIT-DALAM',
+        targetPoli: lower.includes('bedah')
+          ? 'POLI-BEDAH'
+          : lower.includes('anak')
+            ? 'POLI-ANAK'
+            : lower.includes('gigi')
+              ? 'POLI-GIGI'
+              : lower.includes('mata')
+                ? 'POLI-MATA'
+                : lower.includes('kebidanan') || lower.includes('obgyn')
+                  ? 'POLI-KEBIDANAN'
+                  : 'POLI-PENYAKIT-DALAM',
         referralReason: text,
       }
       steps.push({
@@ -1015,9 +1025,20 @@ export function buildDoctorAiGraph() {
           : lower.includes('moewardi')
             ? 'RSUD Dr. Moewardi'
             : 'RS B (Fasilitas Rujukan)'
+      const targetPoli = lower.includes('bedah')
+        ? 'POLI-BEDAH'
+        : lower.includes('anak')
+          ? 'POLI-ANAK'
+          : lower.includes('gigi')
+            ? 'POLI-GIGI'
+            : lower.includes('mata')
+              ? 'POLI-MATA'
+              : lower.includes('kebidanan') || lower.includes('obgyn')
+                ? 'POLI-KEBIDANAN'
+                : 'POLI-PENYAKIT-DALAM'
       actionDetails = {
         targetHospital,
-        targetPoli: 'POLI-PENYAKIT-DALAM',
+        targetPoli,
         referralReason: text,
       }
       dispositionSummary = `Rujukan Eksternal ke ${targetHospital}`
