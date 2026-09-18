@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { toast } from 'sonner'
 
-import { getDoctorPoliIdentifier } from '#/config/poliklinik'
+import { getDoctorPoliIdentifier, normalizePoliIdentifier, POLI_OPTIONS } from '#/config/poliklinik'
 import { authClient } from '#/lib/auth-client'
 import { subscribeToQueueUpdates } from '#/lib/realtime-events'
 import { fetchEncounters } from '#/services/encounter-api.service'
@@ -13,10 +13,20 @@ export function useByokTabs(
   setMentionedPatient: (patient: EncounterItem | null) => void,
   focusChatInput: () => void,
   onStartExamSession?: (encounter: EncounterItem) => void,
+  initialPoliId?: string,
 ) {
   const { data: session } = authClient.useSession()
   const userEmail = session?.user?.email
-  const assignedPoli = getDoctorPoliIdentifier(userEmail) || 'POLI-UMUM'
+  const defaultPoli = getDoctorPoliIdentifier(userEmail) || 'POLI-UMUM'
+  const [selectedPoli, setSelectedPoli] = React.useState<string>(
+    initialPoliId ? normalizePoliIdentifier(initialPoliId) : defaultPoli,
+  )
+
+  React.useEffect(() => {
+    if (initialPoliId) {
+      setSelectedPoli(normalizePoliIdentifier(initialPoliId))
+    }
+  }, [initialPoliId])
 
   const [activeTabId, setActiveTabId] = React.useState('notebook')
   const [centerTabs, setCenterTabs] =
@@ -29,13 +39,13 @@ export function useByokTabs(
   const unreadCount = notifications.filter((n) => !n.read).length
   const centerTabsRef = React.useRef<HTMLDivElement>(null)
 
-  // 1. Fetch live encounters from SIMRS backend
+  // 1. Fetch live encounters from SIMRS backend for selected poliklinik
   const loadEncounters = React.useCallback(async (silent = false) => {
     try {
       const data = await fetchEncounters({
-        locationIdentifier: assignedPoli,
+        locationIdentifier: selectedPoli,
       })
-      if (data && data.length > 0) {
+      if (data) {
         setEncountersList(data)
 
         // Generate dynamic notifications from real issues
@@ -90,7 +100,7 @@ export function useByokTabs(
         // Silently use fallback DUMMY_ENCOUNTERS if network unavailable
       }
     }
-  }, [assignedPoli])
+  }, [selectedPoli])
 
   React.useEffect(() => {
     loadEncounters()
@@ -240,5 +250,8 @@ export function useByokTabs(
     handlePeriksaPasien,
     handleOpenNotification,
     reloadEncounters: () => loadEncounters(true),
+    selectedPoli,
+    setSelectedPoli,
+    availablePoliList: POLI_OPTIONS,
   }
 }

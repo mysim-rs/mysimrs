@@ -4,7 +4,7 @@ import type { EncounterItem } from '#/services/encounter-api.service'
 import { useByokChat } from './use-byok-chat'
 import { useByokTabs } from './use-byok-tabs'
 
-export function useByokState() {
+export function useByokState(initialPoliId?: string) {
   // Navigation & views state
   const [activeSidebarView, setActiveSidebarView] = React.useState<
     'dashboard' | 'notifications'
@@ -37,6 +37,7 @@ export function useByokState() {
     setMentionedPatient,
     focusChatInput,
     chatHook.startExamSession,
+    initialPoliId,
   )
 
   tabsRef.current = tabsHook

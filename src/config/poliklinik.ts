@@ -108,3 +108,39 @@ export function getDoctorPoliIdentifier(email?: string | null): string | null {
   return null
 }
 
+export function normalizePoliIdentifier(input?: string | null): string {
+  if (!input) return 'POLI-UMUM'
+  const trimmed = input.trim().toUpperCase()
+
+  // 1. Direct match with existing POLI_OPTIONS
+  const exact = POLI_OPTIONS.find((p) => p.value === trimmed)
+  if (exact) return exact.value
+
+  // 2. Prepend POLI- if missing
+  if (!trimmed.startsWith('POLI-')) {
+    const withPrefix = `POLI-${trimmed}`
+    const matchPrefix = POLI_OPTIONS.find((p) => p.value === withPrefix)
+    if (matchPrefix) return matchPrefix.value
+  }
+
+  // 3. Match normalized hyphen/underscore
+  const cleanHyphen = trimmed.replace(/_/g, '-')
+  const matchHyphen = POLI_OPTIONS.find(
+    (p) => p.value === cleanHyphen || p.value === `POLI-${cleanHyphen}`,
+  )
+  if (matchHyphen) return matchHyphen.value
+
+  // 4. Special cases (e.g. "penyakitdalam" -> "POLI-PENYAKIT-DALAM")
+  if (cleanHyphen.includes('PENYAKITDALAM')) return 'POLI-PENYAKIT-DALAM'
+
+  // 5. Fallback to sanitized uppercase (supports dynamic IT facilities e.g. POLI-MATA-123)
+  return trimmed
+}
+
+export function getPoliDisplayName(identifier: string): string {
+  const match = POLI_OPTIONS.find((p) => p.value === identifier)
+  if (match) return match.label
+  return identifier.replace(/^POLI-/, 'Poliklinik ')
+}
+
+

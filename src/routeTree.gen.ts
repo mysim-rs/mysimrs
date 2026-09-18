@@ -23,6 +23,9 @@ import { Route as PatientRouteImport } from './routes/patient'
 import { Route as PatientsRouteImport } from './routes/patients'
 import { Route as PerawatRouteImport } from './routes/perawat'
 import { Route as RujukanRouteImport } from './routes/rujukan'
+import { Route as ByokPoliIdRouteImport } from './routes/byok.$poliId'
+import { Route as DoctorPoliIdRouteImport } from './routes/doctor.$poliId'
+import { Route as DokterPoliIdRouteImport } from './routes/dokter.$poliId'
 import { Route as ApiAiChatRouteImport } from './routes/api/ai/chat'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiEncountersIndexRouteImport } from './routes/api/encounters/index'
@@ -114,6 +117,21 @@ const RujukanRoute = RujukanRouteImport.update({
   id: '/rujukan',
   path: '/rujukan',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ByokPoliIdRoute = ByokPoliIdRouteImport.update({
+  id: '/$poliId',
+  path: '/$poliId',
+  getParentRoute: () => ByokRoute,
+} as any)
+const DoctorPoliIdRoute = DoctorPoliIdRouteImport.update({
+  id: '/$poliId',
+  path: '/$poliId',
+  getParentRoute: () => DoctorRoute,
+} as any)
+const DokterPoliIdRoute = DokterPoliIdRouteImport.update({
+  id: '/$poliId',
+  path: '/$poliId',
+  getParentRoute: () => DokterRoute,
 } as any)
 const ApiAiChatRoute = ApiAiChatRouteImport.update({
   id: '/api/ai/chat',
@@ -233,9 +251,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/administrasi': typeof AdministrasiRoute
-  '/byok': typeof ByokRoute
-  '/doctor': typeof DoctorRoute
-  '/dokter': typeof DokterRoute
+  '/byok': typeof ByokRouteWithChildren
+  '/doctor': typeof DoctorRouteWithChildren
+  '/dokter': typeof DokterRouteWithChildren
   '/farmasi': typeof FarmasiRoute
   '/it': typeof ItRoute
   '/login': typeof LoginRoute
@@ -244,6 +262,9 @@ export interface FileRoutesByFullPath {
   '/patients': typeof PatientsRoute
   '/perawat': typeof PerawatRoute
   '/rujukan': typeof RujukanRoute
+  '/byok/$poliId': typeof ByokPoliIdRoute
+  '/doctor/$poliId': typeof DoctorPoliIdRoute
+  '/dokter/$poliId': typeof DokterPoliIdRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
@@ -270,9 +291,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/administrasi': typeof AdministrasiRoute
-  '/byok': typeof ByokRoute
-  '/doctor': typeof DoctorRoute
-  '/dokter': typeof DokterRoute
+  '/byok': typeof ByokRouteWithChildren
+  '/doctor': typeof DoctorRouteWithChildren
+  '/dokter': typeof DokterRouteWithChildren
   '/farmasi': typeof FarmasiRoute
   '/it': typeof ItRoute
   '/login': typeof LoginRoute
@@ -281,6 +302,9 @@ export interface FileRoutesByTo {
   '/patients': typeof PatientsRoute
   '/perawat': typeof PerawatRoute
   '/rujukan': typeof RujukanRoute
+  '/byok/$poliId': typeof ByokPoliIdRoute
+  '/doctor/$poliId': typeof DoctorPoliIdRoute
+  '/dokter/$poliId': typeof DokterPoliIdRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
@@ -308,9 +332,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/administrasi': typeof AdministrasiRoute
-  '/byok': typeof ByokRoute
-  '/doctor': typeof DoctorRoute
-  '/dokter': typeof DokterRoute
+  '/byok': typeof ByokRouteWithChildren
+  '/doctor': typeof DoctorRouteWithChildren
+  '/dokter': typeof DokterRouteWithChildren
   '/farmasi': typeof FarmasiRoute
   '/it': typeof ItRoute
   '/login': typeof LoginRoute
@@ -319,6 +343,9 @@ export interface FileRoutesById {
   '/patients': typeof PatientsRoute
   '/perawat': typeof PerawatRoute
   '/rujukan': typeof RujukanRoute
+  '/byok/$poliId': typeof ByokPoliIdRoute
+  '/doctor/$poliId': typeof DoctorPoliIdRoute
+  '/dokter/$poliId': typeof DokterPoliIdRoute
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
@@ -358,6 +385,9 @@ export interface FileRouteTypes {
     | '/patients'
     | '/perawat'
     | '/rujukan'
+    | '/byok/$poliId'
+    | '/doctor/$poliId'
+    | '/dokter/$poliId'
     | '/api/ai/chat'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
@@ -395,6 +425,9 @@ export interface FileRouteTypes {
     | '/patients'
     | '/perawat'
     | '/rujukan'
+    | '/byok/$poliId'
+    | '/doctor/$poliId'
+    | '/dokter/$poliId'
     | '/api/ai/chat'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
@@ -432,6 +465,9 @@ export interface FileRouteTypes {
     | '/patients'
     | '/perawat'
     | '/rujukan'
+    | '/byok/$poliId'
+    | '/doctor/$poliId'
+    | '/dokter/$poliId'
     | '/api/ai/chat'
     | '/api/auth/$'
     | '/api/encounters/$encounterId'
@@ -459,9 +495,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
   AdministrasiRoute: typeof AdministrasiRoute
-  ByokRoute: typeof ByokRoute
-  DoctorRoute: typeof DoctorRoute
-  DokterRoute: typeof DokterRoute
+  ByokRoute: typeof ByokRouteWithChildren
+  DoctorRoute: typeof DoctorRouteWithChildren
+  DokterRoute: typeof DokterRouteWithChildren
   FarmasiRoute: typeof FarmasiRoute
   ItRoute: typeof ItRoute
   LoginRoute: typeof LoginRoute
@@ -592,6 +628,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/rujukan'
       preLoaderRoute: typeof RujukanRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/byok/$poliId': {
+      id: '/byok/$poliId'
+      path: '/$poliId'
+      fullPath: '/byok/$poliId'
+      preLoaderRoute: typeof ByokPoliIdRouteImport
+      parentRoute: typeof ByokRoute
+    }
+    '/doctor/$poliId': {
+      id: '/doctor/$poliId'
+      path: '/$poliId'
+      fullPath: '/doctor/$poliId'
+      preLoaderRoute: typeof DoctorPoliIdRouteImport
+      parentRoute: typeof DoctorRoute
+    }
+    '/dokter/$poliId': {
+      id: '/dokter/$poliId'
+      path: '/$poliId'
+      fullPath: '/dokter/$poliId'
+      preLoaderRoute: typeof DokterPoliIdRouteImport
+      parentRoute: typeof DokterRoute
     }
     '/api/ai/chat': {
       id: '/api/ai/chat'
@@ -743,13 +800,45 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface ByokRouteChildren {
+  ByokPoliIdRoute: typeof ByokPoliIdRoute
+}
+
+const ByokRouteChildren: ByokRouteChildren = {
+  ByokPoliIdRoute: ByokPoliIdRoute,
+}
+
+const ByokRouteWithChildren = ByokRoute._addFileChildren(ByokRouteChildren)
+
+interface DoctorRouteChildren {
+  DoctorPoliIdRoute: typeof DoctorPoliIdRoute
+}
+
+const DoctorRouteChildren: DoctorRouteChildren = {
+  DoctorPoliIdRoute: DoctorPoliIdRoute,
+}
+
+const DoctorRouteWithChildren =
+  DoctorRoute._addFileChildren(DoctorRouteChildren)
+
+interface DokterRouteChildren {
+  DokterPoliIdRoute: typeof DokterPoliIdRoute
+}
+
+const DokterRouteChildren: DokterRouteChildren = {
+  DokterPoliIdRoute: DokterPoliIdRoute,
+}
+
+const DokterRouteWithChildren =
+  DokterRoute._addFileChildren(DokterRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   AdministrasiRoute: AdministrasiRoute,
-  ByokRoute: ByokRoute,
-  DoctorRoute: DoctorRoute,
-  DokterRoute: DokterRoute,
+  ByokRoute: ByokRouteWithChildren,
+  DoctorRoute: DoctorRouteWithChildren,
+  DokterRoute: DokterRouteWithChildren,
   FarmasiRoute: FarmasiRoute,
   ItRoute: ItRoute,
   LoginRoute: LoginRoute,

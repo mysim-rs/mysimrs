@@ -17,7 +17,11 @@ import { ByokPatientHistoryTab } from './components/byok-patient-history-tab'
 import { ByokSidebar } from './components/byok-sidebar'
 import { useByokState } from './hooks/use-byok-state'
 
-export function ByokScreen() {
+export interface ByokScreenProps {
+  poliId?: string
+}
+
+export function ByokScreen({ poliId }: ByokScreenProps = {}) {
   const {
     activeSidebarView,
     setActiveSidebarView,
@@ -65,7 +69,10 @@ export function ByokScreen() {
     handleExecuteClinicalAction,
     handleExecutePharmacyRevision,
     handleExecuteReferralRevision,
-  } = useByokState()
+    selectedPoli,
+    setSelectedPoli,
+    availablePoliList,
+  } = useByokState(poliId)
 
   const currentPatientTab = centerTabs.find((t) => t.id === activeTabId)
   const currentNotif = notifications.find((n) => n.id === activeTabId)
@@ -74,7 +81,13 @@ export function ByokScreen() {
     <TooltipProvider delayDuration={200}>
       <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground font-sans select-none antialiased">
         {/* TOP NAVBAR */}
-        <ByokHeader isDarkMode={isDarkMode} toggleDarkMode={toggleDarkMode} />
+        <ByokHeader
+          isDarkMode={isDarkMode}
+          toggleDarkMode={toggleDarkMode}
+          selectedPoli={selectedPoli}
+          onSelectPoli={setSelectedPoli}
+          availablePoliList={availablePoliList}
+        />
 
         {/* MAIN WORKSPACE BODY */}
         <div className="flex flex-1 overflow-hidden">
@@ -127,6 +140,9 @@ export function ByokScreen() {
                 <ByokPasienPoliTab
                   encounters={encountersList}
                   onPeriksaPasien={handlePeriksaPasien}
+                  selectedPoli={selectedPoli}
+                  onSelectPoli={setSelectedPoli}
+                  availablePoliList={availablePoliList}
                 />
               )}
 
