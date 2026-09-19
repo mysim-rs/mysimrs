@@ -14,6 +14,17 @@ const querySchema = z.object({
   encounterType: z.enum(['ambulatory', 'inpatient']).optional(),
   ward: z.string().optional(),
   patientId: z.string().optional(),
+  date: z.string().optional(),
+  pharmacyQueue: z
+    .union([z.boolean(), z.string()])
+    .transform((val) => val === true || val === 'true')
+    .optional(),
+  pharmacyStatus: z.string().optional(),
+  incomingReferrals: z
+    .union([z.boolean(), z.string()])
+    .transform((val) => val === true || val === 'true')
+    .optional(),
+  referralStatus: z.string().optional(),
   status: z
     .enum([
       'planned',
