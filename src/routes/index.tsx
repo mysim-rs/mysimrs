@@ -33,18 +33,15 @@ function HomeScreen() {
     )
   }
 
-  // 1. Domain Utama / Biasa: Khusus Pasien / Awam (AI Chat & Triase Online)
-  if (!isStaff) {
+  // 1. Jika belum login
+  if (!session) {
+    if (isStaff) {
+      return <LoginScreen />
+    }
     return <AiChatScreen />
   }
 
-  // 2. Subdomain Khusus Petugas (petugas.domain.com / staf.domain.com):
-  // Jika belum login, langsung tampilkan LoginScreen
-  if (!session) {
-    return <LoginScreen />
-  }
-
-  // Jika sudah login di portal petugas, arahkan ke modul role-nya
+  // 2. Jika sudah login, langsung tampilkan workspace sesuai role
   const role = (session.user as { role?: string }).role
 
   switch (role) {
