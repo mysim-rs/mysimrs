@@ -4,7 +4,7 @@ import { AIMessage, type BaseMessage, HumanMessage } from '@langchain/core/messa
 import { type SatusehatOrganization } from '#/config/account-seed'
 import { db } from '#/db'
 import { chatConversations, chatMessages } from '#/db/schema'
-import { TENANTS, type TenantInfo } from '#/lib/tenant'
+import { TENANTS } from '#/lib/tenant'
 import { type ChatMessageDto, type ConversationState } from '#/types/ai-chat'
 import { buildSimrsAgentGraph } from './ai-agent-graph'
 
