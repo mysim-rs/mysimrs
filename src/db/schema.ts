@@ -242,6 +242,14 @@ export const encounters = pgTable(
     }),
     referralProcessedBy: text('referral_processed_by'),
     referralAcceptedEncounterId: uuid('referral_accepted_encounter_id'),
+    // Schedule Bound Encounter Columns
+    scheduleId: uuid('schedule_id').references(
+      () => practitionerSchedules.id,
+      { onDelete: 'set null' },
+    ),
+    bookingDate: text('booking_date'),
+    sessionCode: text('session_code'),
+    sessionLabel: text('session_label'),
     meta: jsonb().$type<FhirObject>(),
     identifier: jsonb().$type<FhirObject[]>(),
     satusehatLastSyncedAt: timestamp('satusehat_last_synced_at', {
@@ -267,6 +275,21 @@ export const encounters = pgTable(
       table.referralTargetHospital,
       table.referralStatus,
     ),
+    index('encounters_schedule_booking_idx').on(
+      table.scheduleId,
+      table.bookingDate,
+    ),
+    index('encounters_booking_date_idx').on(
+      table.satusehatOrganization,
+      table.bookingDate,
+    ),
+    uniqueIndex('encounters_org_poli_date_session_queue_idx').on(
+      table.satusehatOrganization,
+      table.locationIdentifier,
+      table.bookingDate,
+      table.sessionCode,
+      table.queueNumber,
+    ),
   ],
 )
 
@@ -278,6 +301,10 @@ export const encounterRelations = relations(encounters, ({ one }) => ({
   patient: one(patients, {
     fields: [encounters.patientId],
     references: [patients.id],
+  }),
+  schedule: one(practitionerSchedules, {
+    fields: [encounters.scheduleId],
+    references: [practitionerSchedules.id],
   }),
 }))
 
@@ -429,6 +456,7 @@ export const practitionerScheduleRelations = relations(
       references: [facilities.id],
     }),
     overrides: many(scheduleOverrides),
+    encounters: many(encounters),
   }),
 )
 

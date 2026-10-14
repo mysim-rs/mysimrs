@@ -11,6 +11,7 @@ import {
   reportPharmacyIssue,
   reviseDoctorPrescription,
   submitDoctorAssessment,
+  updateEncounterStatus,
 } from '@/services/encounter.service'
 
 describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
@@ -25,13 +26,16 @@ describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
     expect(patient).toBeDefined()
 
     // 2. Doctor opens outpatient encounter
+    const todayStr = new Date().toISOString().split('T')[0]
     const outpatient = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: todayStr,
       complaint: 'Demam dan radang tenggorokan',
     })
 
-    expect(outpatient.status).toBe('arrived')
+    expect(outpatient.status).toBe('planned')
+    await updateEncounterStatus('A', outpatient.id, 'arrived')
 
     // 3. Doctor prescribes medication
     const doctorExam = await submitDoctorAssessment('A', {
@@ -73,7 +77,8 @@ describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
       encounterId: (
         await createEncounter('A', {
           patientId: patient.id,
-          locationIdentifier: 'POLI-UMUM',
+          encounterType: 'inpatient',
+          locationIdentifier: 'WARD-MELATI',
           complaint: 'Observasi DBD Rawat Inap',
         })
       ).id,

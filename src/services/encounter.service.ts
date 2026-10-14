@@ -4,8 +4,28 @@ import { z } from 'zod'
 import { getSatusehatCredentials } from '#/config/account-seed'
 import { getPoliklinikByIdentifier } from '#/config/poliklinik'
 import { db } from '#/db'
-import { encounters, patients } from '#/db/schema'
+import {
+  encounters,
+  patients,
+  practitionerSchedules,
+  scheduleOverrides,
+} from '#/db/schema'
+import { validateBookingDateRange } from '#/helpers/booking-date.helper'
+import { formatSessionQueueCode } from '#/helpers/queue-number.helper'
+import {
+  convertDateToDayOfWeek,
+  formatDateString,
+} from '#/helpers/schedule-date.helper'
 import { logger } from '#/lib/logger'
+import {
+  BookingDateOutOfRangeError,
+  BookingValidationError,
+  CrossTenantBookingError,
+  HardQuotaExceededError,
+  PracticeSessionClosedError,
+  ScheduleMismatchError,
+} from '#/types/booking'
+import { ScheduleNotFoundError } from './schedule.service'
 import {
   createSatusehatCondition,
   createSatusehatEncounter,
@@ -22,14 +42,25 @@ import type { SatusehatOrganization } from '#/config/account-seed'
 
 export const createEncounterSchema = z.object({
   patientId: z.string().uuid(),
-  locationIdentifier: z.string().min(1),
+  encounterType: z
+    .enum(['ambulatory', 'inpatient', 'emergency'])
+    .optional()
+    .default('ambulatory'),
+  locationIdentifier: z.string().optional(),
   complaint: z.string().optional(),
   examinationTime: z.string().optional(),
   practitionerId: z.string().optional(),
   practitionerName: z.string().optional(),
+  // Scheduling and booking fields
+  scheduleId: z.string().uuid().optional(),
+  bookingDate: z.string().optional(),
+  scheduledDate: z.string().optional(),
+  ward: z.string().optional(),
+  room: z.string().optional(),
+  actionDetails: z.record(z.string(), z.unknown()).optional(),
 })
 
-export type CreateEncounterPayload = z.infer<typeof createEncounterSchema>
+export type CreateEncounterPayload = z.input<typeof createEncounterSchema>
 
 export const assessmentSchema = z.object({
   sistole: z.number().optional(),
@@ -327,6 +358,15 @@ export async function createEncounter(
   organization: SatusehatOrganization,
   payload: CreateEncounterPayload,
 ) {
+  logger.debug('encounter.create_requested', {
+    organization,
+    patientId: payload.patientId,
+    encounterType: payload.encounterType || 'ambulatory',
+    scheduleId: payload.scheduleId,
+    bookingDate: payload.bookingDate || payload.scheduledDate,
+    locationIdentifier: payload.locationIdentifier,
+  })
+
   const [patient] = await db
     .select()
     .from(patients)
@@ -338,153 +378,386 @@ export async function createEncounter(
     )
 
   if (!patient) {
+    logger.warn('encounter.patient_not_found', {
+      organization,
+      patientId: payload.patientId,
+    })
     throw new Error('Patient not found in this organization')
   }
 
-  const poliklinik = getPoliklinikByIdentifier(
-    organization,
-    payload.locationIdentifier,
-  )
+  const isOutpatient = !payload.encounterType || payload.encounterType === 'ambulatory'
 
-  if (!poliklinik) {
-    throw new Error(`Invalid poliklinik identifier: ${payload.locationIdentifier}`)
+  if (isOutpatient) {
+    // Outpatient schedule-bound booking validation
+    const rawBookingDate = payload.bookingDate || payload.scheduledDate
+    if (!rawBookingDate) {
+      logger.warn('encounter.booking_date_missing', { organization })
+      throw new BookingValidationError(
+        'Tanggal booking (bookingDate) wajib diisi untuk kunjungan rawat jalan',
+      )
+    }
+
+    const targetBookingDate = formatDateString(rawBookingDate)
+    const dateCheck = validateBookingDateRange(targetBookingDate)
+    if (!dateCheck.valid) {
+      logger.warn('encounter.booking_date_invalid', {
+        organization,
+        targetBookingDate,
+        error: dateCheck.error,
+      })
+      throw new BookingDateOutOfRangeError(dateCheck.error)
+    }
+
+    let schedule: typeof practitionerSchedules.$inferSelect | undefined
+
+    if (payload.scheduleId) {
+      const scheduleRows = await db
+        .select()
+        .from(practitionerSchedules)
+        .where(eq(practitionerSchedules.id, payload.scheduleId))
+        .limit(1)
+
+      if (scheduleRows.length === 0) {
+        logger.warn('encounter.schedule_not_found', {
+          organization,
+          scheduleId: payload.scheduleId,
+        })
+        throw new ScheduleNotFoundError('Jadwal dokter tidak ditemukan')
+      }
+
+      schedule = scheduleRows[0]
+      if (schedule.satusehatOrganization !== organization) {
+        logger.warn('encounter.cross_tenant_booking_blocked', {
+          requestOrg: organization,
+          scheduleOrg: schedule.satusehatOrganization,
+          scheduleId: payload.scheduleId,
+        })
+        throw new CrossTenantBookingError('Booking lintas tenant tidak diizinkan')
+      }
+    } else if (payload.locationIdentifier) {
+      const targetDay = convertDateToDayOfWeek(targetBookingDate)
+      const matchedSchedules = await db
+        .select()
+        .from(practitionerSchedules)
+        .where(
+          and(
+            eq(practitionerSchedules.satusehatOrganization, organization),
+            eq(practitionerSchedules.facilityIdentifier, payload.locationIdentifier),
+            eq(practitionerSchedules.dayOfWeek, targetDay),
+            eq(practitionerSchedules.status, 'active'),
+          ),
+        )
+        .orderBy(practitionerSchedules.startTime)
+        .limit(1)
+
+      if (matchedSchedules.length === 0) {
+        logger.warn('encounter.schedule_lookup_failed', {
+          organization,
+          locationIdentifier: payload.locationIdentifier,
+          targetDay,
+        })
+        throw new ScheduleNotFoundError(
+          'Jadwal dokter tidak ditemukan untuk poliklinik dan tanggal tersebut',
+        )
+      }
+      schedule = matchedSchedules[0]
+    } else {
+      throw new BookingValidationError(
+        'scheduleId atau locationIdentifier wajib diisi untuk kunjungan rawat jalan',
+      )
+    }
+
+    // Validate schedule matches day of week of bookingDate
+    const expectedDayOfWeek = convertDateToDayOfWeek(targetBookingDate)
+    if (schedule.dayOfWeek !== expectedDayOfWeek) {
+      logger.warn('encounter.schedule_day_mismatch', {
+        scheduleDay: schedule.dayOfWeek,
+        expectedDay: expectedDayOfWeek,
+        targetBookingDate,
+      })
+      throw new ScheduleMismatchError(
+        'Tanggal booking tidak sesuai dengan hari praktik jadwal dokter',
+      )
+    }
+
+    // Check schedule override for that date
+    const overrides = await db
+      .select()
+      .from(scheduleOverrides)
+      .where(
+        and(
+          eq(scheduleOverrides.scheduleId, schedule.id),
+          eq(scheduleOverrides.overrideDate, targetBookingDate),
+          eq(scheduleOverrides.satusehatOrganization, organization),
+        ),
+      )
+      .limit(1)
+
+    const override = overrides[0]
+    if (override?.isClosed) {
+      logger.warn('encounter.practice_session_closed', {
+        organization,
+        scheduleId: schedule.id,
+        date: targetBookingDate,
+      })
+      throw new PracticeSessionClosedError(
+        'Sesi praktik dokter ditutup pada tanggal yang dipilih',
+      )
+    }
+
+    const effectiveDoctorId = override?.replacementDoctorId || schedule.doctorId
+    const effectiveDoctorName = override?.replacementDoctorName || schedule.doctorName
+    const effectiveStartTime = override?.startTime || schedule.startTime
+    const poliklinik =
+      getPoliklinikByIdentifier(organization, schedule.facilityIdentifier) ||
+      getPoliklinikByIdentifier(schedule.facilityIdentifier)
+
+    const locationId = poliklinik?.locationId || schedule.facilityId
+    const locationName = poliklinik?.name || schedule.facilityName
+    const locationIdentifier = schedule.facilityIdentifier
+
+    const credentials = getSatusehatCredentials(organization)
+    const periodStart = new Date(`${targetBookingDate}T${effectiveStartTime}:00`)
+
+    // Atomic lock, hard quota check, and unique queue sequence generation
+    return await db.transaction(async (tx) => {
+      const lockKey = `booking:${organization}:${schedule!.id}:${targetBookingDate}`
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`)
+
+      // Check active quota
+      const activeCountResult = await tx
+        .select({ count: sql<number>`count(*)` })
+        .from(encounters)
+        .where(
+          and(
+            eq(encounters.satusehatOrganization, organization),
+            eq(encounters.scheduleId, schedule!.id),
+            eq(encounters.bookingDate, targetBookingDate),
+            ne(encounters.status, 'cancelled'),
+          ),
+        )
+
+      const currentActive = Number(activeCountResult[0]?.count ?? 0)
+      if (currentActive >= schedule!.quota) {
+        logger.warn('encounter.hard_quota_exceeded', {
+          organization,
+          scheduleId: schedule!.id,
+          targetBookingDate,
+          quota: schedule!.quota,
+          currentActive,
+        })
+        throw new HardQuotaExceededError('Kuota sesi praktik dokter telah penuh')
+      }
+
+      // Find max sequence ever issued for tenant, poli, date, session
+      const issuedEncounters = await tx
+        .select({ queueNumber: encounters.queueNumber })
+        .from(encounters)
+        .where(
+          and(
+            eq(encounters.satusehatOrganization, organization),
+            eq(encounters.locationIdentifier, locationIdentifier),
+            eq(encounters.bookingDate, targetBookingDate),
+            eq(encounters.sessionCode, schedule!.sessionCode),
+          ),
+        )
+
+      let maxSeq = 0
+      for (const row of issuedEncounters) {
+        const match = row.queueNumber.match(/-(\d+)$/)
+        if (match) {
+          const seq = Number(match[1])
+          if (seq > maxSeq) maxSeq = seq
+        }
+      }
+
+      const queueNumber = formatSessionQueueCode(
+        locationIdentifier,
+        schedule!.sessionCode,
+        maxSeq + 1,
+      )
+
+      let satusehatEncounterId: string | null = null
+      let satusehatLastSyncedAt: Date | null = null
+      let fhirMeta: Record<string, unknown> | null = null
+
+      if (patient.satusehatId) {
+        try {
+          const fhirPayload: Record<string, unknown> = {
+            resourceType: 'Encounter',
+            status: 'arrived',
+            class: {
+              system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
+              code: 'AMB',
+              display: 'ambulatory',
+            },
+            subject: {
+              reference: `Patient/${patient.satusehatId}`,
+              display: patient.nameText,
+            },
+            period: {
+              start: periodStart.toISOString(),
+            },
+            location: [
+              {
+                location: {
+                  reference: `Location/${locationId}`,
+                  display: locationName,
+                },
+              },
+            ],
+            statusHistory: [
+              {
+                status: 'arrived',
+                period: {
+                  start: periodStart.toISOString(),
+                },
+              },
+            ],
+            serviceProvider: {
+              reference: `Organization/${credentials.organizationId}`,
+            },
+            identifier: [
+              {
+                system: `http://sys-ids.kemkes.go.id/encounter/${credentials.organizationId}`,
+                value: `${locationIdentifier}-${queueNumber}`,
+              },
+            ],
+            participant: [
+              {
+                type: [
+                  {
+                    coding: [
+                      {
+                        system:
+                          'http://terminology.hl7.org/CodeSystem/v3-ParticipationType',
+                        code: 'ATND',
+                        display: 'attender',
+                      },
+                    ],
+                  },
+                ],
+                individual: {
+                  reference: `Practitioner/${effectiveDoctorId}`,
+                  display: effectiveDoctorName,
+                },
+              },
+            ],
+            ...(payload.complaint
+              ? {
+                  reasonCode: [
+                    {
+                      text: payload.complaint,
+                    },
+                  ],
+                }
+              : {}),
+          }
+
+          const remoteRes = await createSatusehatEncounter(
+            organization,
+            fhirPayload,
+          )
+          if (remoteRes.body.id && typeof remoteRes.body.id === 'string') {
+            satusehatEncounterId = remoteRes.body.id
+            satusehatLastSyncedAt = new Date()
+            fhirMeta = (remoteRes.body.meta as Record<string, unknown>) ?? null
+          }
+        } catch (syncError) {
+          logger.warn('encounter.satusehat_sync_failed_saved_locally', {
+            organization,
+            error:
+              syncError instanceof Error
+                ? syncError.message
+                : String(syncError),
+          })
+        }
+      }
+
+      const [savedEncounter] = await tx
+        .insert(encounters)
+        .values({
+          satusehatOrganization: organization,
+          satusehatId: satusehatEncounterId,
+          patientId: patient.id,
+          patientSatusehatId: patient.satusehatId,
+          patientName: patient.nameText,
+          patientNik: patient.nik,
+          queueNumber,
+          locationId,
+          locationName,
+          locationIdentifier,
+          practitionerId: effectiveDoctorId,
+          practitionerName: effectiveDoctorName,
+          scheduleId: schedule!.id,
+          bookingDate: targetBookingDate,
+          sessionCode: schedule!.sessionCode,
+          sessionLabel: schedule!.sessionLabel,
+          status: 'planned',
+          periodStart,
+          complaint: payload.complaint ?? null,
+          meta: fhirMeta,
+          satusehatLastSyncedAt,
+        })
+        .returning()
+
+      logger.success('encounter.booking_created', {
+        organization,
+        encounterId: savedEncounter.id,
+        scheduleId: schedule!.id,
+        queueNumber,
+        bookingDate: targetBookingDate,
+        sessionCode: schedule!.sessionCode,
+        effectiveDoctor: effectiveDoctorName,
+      })
+
+      return savedEncounter
+    })
   }
 
-  const queueNumber = await generateQueueNumber(
-    organization,
-    payload.locationIdentifier,
-  )
+  // Non-outpatient visits (inpatient, emergency, etc.) - kunjungan non-rawat-jalan tidak rusak
+  const targetLocationIdentifier = payload.locationIdentifier || 'WARD-MELATI'
+  const poliklinik =
+    getPoliklinikByIdentifier(organization, targetLocationIdentifier) ||
+    getPoliklinikByIdentifier(targetLocationIdentifier)
 
-  const credentials = getSatusehatCredentials(organization)
+  const locationId = poliklinik?.locationId || 'loc-inpatient'
+  const locationName = poliklinik?.name || payload.ward || 'Rawat Inap'
+  const queueNumber = await generateQueueNumber(organization, targetLocationIdentifier)
+
   const examinationDate = payload.examinationTime
     ? new Date(payload.examinationTime)
     : new Date()
-  const periodStartIso = examinationDate.toISOString()
-
-  let satusehatEncounterId: string | null = null
-  let satusehatLastSyncedAt: Date | null = null
-  let fhirMeta: Record<string, unknown> | null = null
-
-  // If patient is registered in SATUSEHAT, create Encounter in SATUSEHAT
-  if (patient.satusehatId) {
-    try {
-      const fhirPayload: Record<string, unknown> = {
-        resourceType: 'Encounter',
-        status: 'arrived',
-        class: {
-          system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
-          code: 'AMB',
-          display: 'ambulatory',
-        },
-        subject: {
-          reference: `Patient/${patient.satusehatId}`,
-          display: patient.nameText,
-        },
-        period: {
-          start: periodStartIso,
-        },
-        location: [
-          {
-            location: {
-              reference: `Location/${poliklinik.locationId}`,
-              display: poliklinik.name,
-            },
-          },
-        ],
-        statusHistory: [
-          {
-            status: 'arrived',
-            period: {
-              start: periodStartIso,
-            },
-          },
-        ],
-        serviceProvider: {
-          reference: `Organization/${credentials.organizationId}`,
-        },
-        identifier: [
-          {
-            system: `http://sys-ids.kemkes.go.id/encounter/${credentials.organizationId}`,
-            value: `${poliklinik.identifier}-${queueNumber}`,
-          },
-        ],
-        ...(payload.complaint
-          ? {
-              reasonCode: [
-                {
-                  text: payload.complaint,
-                },
-              ],
-            }
-          : {}),
-      }
-
-      const practitionerId = payload.practitionerId ?? 'N10000001'
-      const practitionerName = payload.practitionerName ?? 'Dokter Bronsig'
-
-      fhirPayload.participant = [
-        {
-          type: [
-            {
-              coding: [
-                {
-                  system:
-                    'http://terminology.hl7.org/CodeSystem/v3-ParticipationType',
-                  code: 'ATND',
-                  display: 'attender',
-                },
-              ],
-            },
-          ],
-          individual: {
-            reference: `Practitioner/${practitionerId}`,
-            display: practitionerName,
-          },
-        },
-      ]
-
-      const remoteRes = await createSatusehatEncounter(organization, fhirPayload)
-      if (remoteRes.body.id && typeof remoteRes.body.id === 'string') {
-        satusehatEncounterId = remoteRes.body.id
-        satusehatLastSyncedAt = new Date()
-        fhirMeta = (remoteRes.body.meta as Record<string, unknown>) ?? null
-      }
-    } catch (syncError) {
-      logger.warn('encounter.satusehat_sync_failed_saved_locally', {
-        organization,
-        error: syncError instanceof Error ? syncError.message : String(syncError),
-      })
-    }
-  }
 
   const [savedEncounter] = await db
     .insert(encounters)
     .values({
       satusehatOrganization: organization,
-      satusehatId: satusehatEncounterId,
       patientId: patient.id,
       patientSatusehatId: patient.satusehatId,
       patientName: patient.nameText,
       patientNik: patient.nik,
       queueNumber,
-      locationId: poliklinik.locationId,
-      locationName: poliklinik.name,
-      locationIdentifier: poliklinik.identifier,
+      locationId,
+      locationName,
+      locationIdentifier: targetLocationIdentifier,
+      encounterType: payload.encounterType,
+      ward: payload.ward ?? null,
+      room: payload.room ?? null,
+      actionDetails: payload.actionDetails ?? null,
       complaint: payload.complaint ?? null,
       practitionerId: payload.practitionerId ?? null,
       practitionerName: payload.practitionerName ?? null,
       status: 'arrived',
       periodStart: examinationDate,
-      meta: fhirMeta,
-      satusehatLastSyncedAt,
     })
     .returning()
 
-  logger.success('encounter.created', {
+  logger.success('encounter.non_ambulatory_created', {
+    organization,
     encounterId: savedEncounter.id,
+    encounterType: payload.encounterType,
     queueNumber,
-    location: poliklinik.name,
-    satusehatEncounterId,
   })
 
   return savedEncounter

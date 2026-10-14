@@ -10,6 +10,7 @@ import {
   rejectIncomingReferral,
   reviseDoctorReferral,
   submitDoctorAssessment,
+  updateEncounterStatus,
 } from '@/services/encounter.service'
 
 describe('Internal & External Referral Workflow (Rujukan Pasien)', () => {
@@ -24,14 +25,16 @@ describe('Internal & External Referral Workflow (Rujukan Pasien)', () => {
     expect(patient).toBeDefined()
 
     // 2. Patient arrives at Poli Umum in RS A
+    const todayStr = new Date().toISOString().split('T')[0]
     const sourceEncounter = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: todayStr,
       complaint: 'Nyeri dada dan riwayat hipertensi',
     })
 
-    expect(sourceEncounter.status).toBe('arrived')
-
+    expect(sourceEncounter.status).toBe('planned')
+    await updateEncounterStatus('A', sourceEncounter.id, 'arrived')
     // 3. Doctor performs examination and submits Rujukan Internal to Poli Penyakit Dalam
     const examResult = await submitDoctorAssessment('A', {
       encounterId: sourceEncounter.id,
@@ -84,14 +87,16 @@ describe('Internal & External Referral Workflow (Rujukan Pasien)', () => {
     expect(patient).toBeDefined()
 
     // 2. Patient arrives at Poli Umum in RS A
+    const todayStr2 = new Date().toISOString().split('T')[0]
     const sourceEncounter = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: todayStr2,
       complaint: 'Sesak napas dan batuk kronis berat',
     })
 
-    expect(sourceEncounter.status).toBe('arrived')
-
+    expect(sourceEncounter.status).toBe('planned')
+    await updateEncounterStatus('A', sourceEncounter.id, 'arrived')
     // 3. Doctor performs assessment and submits Rujukan Eksternal to RS B
     const examResult = await submitDoctorAssessment('A', {
       encounterId: sourceEncounter.id,

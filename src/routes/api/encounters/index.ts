@@ -72,9 +72,16 @@ export const Route = createFileRoute('/api/encounters/')({
           const data = await createEncounter(organization, parsed.data)
           return json({ data }, { status: 201 })
         } catch (error) {
+          const status =
+            error &&
+            typeof error === 'object' &&
+            'status' in error &&
+            typeof error.status === 'number'
+              ? error.status
+              : 500
           return json(
             { error: error instanceof Error ? error.message : 'Failed to create encounter' },
-            { status: 500 },
+            { status },
           )
         }
       },
