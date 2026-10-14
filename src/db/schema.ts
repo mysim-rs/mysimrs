@@ -250,6 +250,8 @@ export const encounters = pgTable(
     bookingDate: text('booking_date'),
     sessionCode: text('session_code'),
     sessionLabel: text('session_label'),
+    rescheduledFromId: uuid('rescheduled_from_id'),
+    cancellationReason: text('cancellation_reason'),
     meta: jsonb().$type<FhirObject>(),
     identifier: jsonb().$type<FhirObject[]>(),
     satusehatLastSyncedAt: timestamp('satusehat_last_synced_at', {
