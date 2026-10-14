@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { json } from '@tanstack/react-start'
 import { z } from 'zod'
 
-import { requireSessionOrganization } from '#/lib/auth-session'
+import { handleApiError, requireSessionOrganization } from '#/lib/auth-session'
 import { updateEncounterStatus } from '#/services/encounter.service'
 
 const updateSchema = z.object({
@@ -34,10 +34,8 @@ export const Route = createFileRoute('/api/encounters/$encounterId')({
 
           return json({ data: updated })
         } catch (error) {
-          return json(
-            { error: error instanceof Error ? error.message : 'Failed to update encounter' },
-            { status: 500 },
-          )
+          const result = handleApiError(error, 'Failed to update encounter')
+          return json(result.body, { status: result.status })
         }
       },
     },

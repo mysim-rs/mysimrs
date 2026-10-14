@@ -38,7 +38,9 @@ export function ByokHeader({
           <div className="flex items-center gap-1.5 pl-2.5 border-l border-border/70">
             <Building2 className="size-3.5 text-primary shrink-0" />
             <span className="font-semibold text-xs text-foreground/90 bg-muted/60 border border-border/80 px-2.5 py-0.5 rounded-md">
-              {getPoliDisplayName(selectedPoli)}
+              {selectedPoli === 'ALL'
+                ? 'Semua Poli Tugas'
+                : getPoliDisplayName(selectedPoli)}
             </span>
           </div>
         )}

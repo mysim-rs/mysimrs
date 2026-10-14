@@ -71,6 +71,11 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
     reloadEncounters,
     selectedPoli,
     setSelectedPoli,
+    queueDate,
+    setQueueDate,
+    selectedScheduleId,
+    setSelectedScheduleId,
+    availableSessions,
     availablePoliList,
   } = useByokState(poliId)
 
@@ -154,6 +159,13 @@ export function ByokScreen({ poliId }: ByokScreenProps = {}) {
                   encounters={encountersList}
                   onPeriksaPasien={handlePeriksaPasien}
                   selectedPoli={selectedPoli}
+                  onPoliChange={setSelectedPoli}
+                  availablePoliList={availablePoliList}
+                  availableSessions={availableSessions}
+                  queueDate={queueDate}
+                  onQueueDateChange={setQueueDate}
+                  selectedScheduleId={selectedScheduleId}
+                  onScheduleChange={setSelectedScheduleId}
                   onReload={reloadEncounters}
                   onOpenDocTab={handleOpenDocTab}
                 />

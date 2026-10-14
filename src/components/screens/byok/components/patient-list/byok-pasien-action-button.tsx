@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Bot,
   CheckCircle2,
+  Clock,
   Send,
   Stethoscope,
 } from 'lucide-react'
@@ -39,6 +40,14 @@ export function ByokPasienActionButton({
     !hasPharmacyIssue &&
     !isReferralRejected
 
+  if (encounter.status === 'planned') {
+    return (
+      <Button size="sm" variant="outline" disabled>
+        <Clock className="size-3.5" />
+        <span>Belum Hadir</span>
+      </Button>
+    )
+  }
   if (hasPharmacyIssue) {
     return (
       <Button
