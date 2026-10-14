@@ -185,17 +185,23 @@ describe('public appointment rescheduling', () => {
 
   test('rejects incorrect identity, non-planned encounters, and full destination quota', async () => {
     const incorrect = await fixture()
-    await expect(
-      reschedulePublicAppointment('A', {
-        encounterId: incorrect.encounterId,
-        targetScheduleId: incorrect.targetScheduleId,
-        targetBookingDate: incorrect.targetDate,
-        nik: '0000000000000000',
-        birthDate: incorrect.birthDate,
-        queueNumber: incorrect.queueNumber,
-      }),
-    ).rejects.toThrow('Data verifikasi tidak cocok')
-
+    const request = {
+      encounterId: incorrect.encounterId,
+      targetScheduleId: incorrect.targetScheduleId,
+      targetBookingDate: incorrect.targetDate,
+      nik: incorrect.nik,
+      birthDate: incorrect.birthDate,
+      queueNumber: incorrect.queueNumber,
+    }
+    for (const mismatch of [
+      { nik: '0000000000000000' },
+      { birthDate: '1991-01-02' },
+      { queueNumber: 'UMU-OLD-008' },
+    ]) {
+      await expect(
+        reschedulePublicAppointment('A', { ...request, ...mismatch }),
+      ).rejects.toThrow('Data verifikasi tidak cocok')
+    }
     const tooLate = await fixture()
     const now = Date.now()
     await db

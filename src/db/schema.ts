@@ -242,9 +242,11 @@ export const encounters = pgTable(
     }),
     referralProcessedBy: text('referral_processed_by'),
     referralAcceptedEncounterId: uuid('referral_accepted_encounter_id'),
-    scheduleId: uuid('schedule_id').references(() => practitionerSchedules.id, {
-      onDelete: 'set null',
-    }),
+    // Schedule Bound Encounter Columns
+    scheduleId: uuid('schedule_id').references(
+      () => practitionerSchedules.id,
+      { onDelete: 'set null' },
+    ),
     bookingDate: text('booking_date'),
     sessionCode: text('session_code'),
     sessionLabel: text('session_label'),
