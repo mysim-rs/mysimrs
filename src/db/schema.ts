@@ -371,5 +371,51 @@ export const chatMessages = pgTable(
     index('chat_messages_created_at_idx').on(table.createdAt),
   ],
 )
+export const practitionerSchedules = pgTable(
+  'practitioner_schedules',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    satusehatOrganization: text('satusehat_organization')
+      .$type<'A' | 'B'>()
+      .notNull()
+      .default('A'),
+    doctorId: text('doctor_id').notNull(),
+    doctorName: text('doctor_name').notNull(),
+    facilityId: uuid('facility_id')
+      .notNull()
+      .references(() => facilities.id, { onDelete: 'cascade' }),
+    facilityName: text('facility_name').notNull(),
+    facilityIdentifier: text('facility_identifier').notNull(),
+    dayOfWeek: integer('day_of_week').notNull(),
+    sessionLabel: text('session_label').notNull(),
+    sessionCode: text('session_code').notNull(),
+    startTime: text('start_time').notNull(),
+    endTime: text('end_time').notNull(),
+    quota: integer('quota').notNull().default(20),
+    status: text('status').notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('practitioner_schedules_org_idx').on(table.satusehatOrganization),
+    index('practitioner_schedules_doctor_idx').on(table.doctorId),
+    index('practitioner_schedules_facility_idx').on(table.facilityId),
+    index('practitioner_schedules_day_idx').on(table.dayOfWeek),
+  ],
+)
+
+export const practitionerScheduleRelations = relations(
+  practitionerSchedules,
+  ({ one }) => ({
+    facility: one(facilities, {
+      fields: [practitionerSchedules.facilityId],
+      references: [facilities.id],
+    }),
+  }),
+)
 
 
