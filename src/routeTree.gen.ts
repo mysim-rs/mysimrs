@@ -39,6 +39,7 @@ import { Route as ApiEncountersPharmacyPrepareRouteImport } from './routes/api/e
 import { Route as ApiEncountersReferralAcceptRouteImport } from './routes/api/encounters/referral-accept'
 import { Route as ApiEncountersReferralRejectRouteImport } from './routes/api/encounters/referral-reject'
 import { Route as ApiEncountersReferralReviseRouteImport } from './routes/api/encounters/referral-revise'
+import { Route as ApiEncountersRescheduleRouteImport } from './routes/api/encounters/reschedule'
 import { Route as ApiEncountersRevisePrescriptionRouteImport } from './routes/api/encounters/revise-prescription'
 import { Route as ApiFacilitiesIndexRouteImport } from './routes/api/facilities/index'
 import { Route as ApiFacilitiesDeleteRouteImport } from './routes/api/facilities/delete'
@@ -213,6 +214,11 @@ const ApiEncountersReferralReviseRoute =
     path: '/api/encounters/referral-revise',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiEncountersRescheduleRoute = ApiEncountersRescheduleRouteImport.update({
+  id: '/api/encounters/reschedule',
+  path: '/api/encounters/reschedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiEncountersRevisePrescriptionRoute =
   ApiEncountersRevisePrescriptionRouteImport.update({
     id: '/api/encounters/revise-prescription',
@@ -328,6 +334,7 @@ export interface FileRoutesByFullPath {
   '/api/encounters/referral-accept': typeof ApiEncountersReferralAcceptRoute
   '/api/encounters/referral-reject': typeof ApiEncountersReferralRejectRoute
   '/api/encounters/referral-revise': typeof ApiEncountersReferralReviseRoute
+  '/api/encounters/reschedule': typeof ApiEncountersRescheduleRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
   '/api/facilities/delete': typeof ApiFacilitiesDeleteRoute
   '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
@@ -376,6 +383,7 @@ export interface FileRoutesByTo {
   '/api/encounters/referral-accept': typeof ApiEncountersReferralAcceptRoute
   '/api/encounters/referral-reject': typeof ApiEncountersReferralRejectRoute
   '/api/encounters/referral-revise': typeof ApiEncountersReferralReviseRoute
+  '/api/encounters/reschedule': typeof ApiEncountersRescheduleRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
   '/api/facilities/delete': typeof ApiFacilitiesDeleteRoute
   '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
@@ -425,6 +433,7 @@ export interface FileRoutesById {
   '/api/encounters/referral-accept': typeof ApiEncountersReferralAcceptRoute
   '/api/encounters/referral-reject': typeof ApiEncountersReferralRejectRoute
   '/api/encounters/referral-revise': typeof ApiEncountersReferralReviseRoute
+  '/api/encounters/reschedule': typeof ApiEncountersRescheduleRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
   '/api/facilities/delete': typeof ApiFacilitiesDeleteRoute
   '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
@@ -475,6 +484,7 @@ export interface FileRouteTypes {
     | '/api/encounters/referral-accept'
     | '/api/encounters/referral-reject'
     | '/api/encounters/referral-revise'
+    | '/api/encounters/reschedule'
     | '/api/encounters/revise-prescription'
     | '/api/facilities/delete'
     | '/api/facilities/doctors'
@@ -523,6 +533,7 @@ export interface FileRouteTypes {
     | '/api/encounters/referral-accept'
     | '/api/encounters/referral-reject'
     | '/api/encounters/referral-revise'
+    | '/api/encounters/reschedule'
     | '/api/encounters/revise-prescription'
     | '/api/facilities/delete'
     | '/api/facilities/doctors'
@@ -571,6 +582,7 @@ export interface FileRouteTypes {
     | '/api/encounters/referral-accept'
     | '/api/encounters/referral-reject'
     | '/api/encounters/referral-revise'
+    | '/api/encounters/reschedule'
     | '/api/encounters/revise-prescription'
     | '/api/facilities/delete'
     | '/api/facilities/doctors'
@@ -617,6 +629,7 @@ export interface RootRouteChildren {
   ApiEncountersReferralAcceptRoute: typeof ApiEncountersReferralAcceptRoute
   ApiEncountersReferralRejectRoute: typeof ApiEncountersReferralRejectRoute
   ApiEncountersReferralReviseRoute: typeof ApiEncountersReferralReviseRoute
+  ApiEncountersRescheduleRoute: typeof ApiEncountersRescheduleRoute
   ApiEncountersRevisePrescriptionRoute: typeof ApiEncountersRevisePrescriptionRoute
   ApiFacilitiesDeleteRoute: typeof ApiFacilitiesDeleteRoute
   ApiFacilitiesDoctorsRoute: typeof ApiFacilitiesDoctorsRoute
@@ -848,6 +861,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiEncountersReferralReviseRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/encounters/reschedule': {
+      id: '/api/encounters/reschedule'
+      path: '/api/encounters/reschedule'
+      fullPath: '/api/encounters/reschedule'
+      preLoaderRoute: typeof ApiEncountersRescheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/encounters/revise-prescription': {
       id: '/api/encounters/revise-prescription'
       path: '/api/encounters/revise-prescription'
@@ -1022,6 +1042,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEncountersReferralAcceptRoute: ApiEncountersReferralAcceptRoute,
   ApiEncountersReferralRejectRoute: ApiEncountersReferralRejectRoute,
   ApiEncountersReferralReviseRoute: ApiEncountersReferralReviseRoute,
+  ApiEncountersRescheduleRoute: ApiEncountersRescheduleRoute,
   ApiEncountersRevisePrescriptionRoute: ApiEncountersRevisePrescriptionRoute,
   ApiFacilitiesDeleteRoute: ApiFacilitiesDeleteRoute,
   ApiFacilitiesDoctorsRoute: ApiFacilitiesDoctorsRoute,
@@ -1043,3 +1064,12 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}
