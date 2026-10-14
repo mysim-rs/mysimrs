@@ -1,4 +1,5 @@
 export const MAX_ADVANCE_BOOKING_DAYS = 7
+export const APPOINTMENT_RESCHEDULE_MINIMUM_NOTICE_MS = 3 * 60 * 60 * 1000
 
 export const POLI_QUEUE_CODE_MAP: Record<string, string> = {
   'POLI-UMUM': 'UMU',

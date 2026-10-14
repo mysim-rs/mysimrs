@@ -1,6 +1,7 @@
 import {
   ArrowUpRight,
   Building2,
+  CalendarClock,
   ClipboardList,
   UsersRound,
 } from 'lucide-react'
@@ -21,7 +22,8 @@ import type { AppDispatch } from '#/store/store'
 const menuItems = [
   {
     title: 'Daftar Antrian Poli',
-    description: 'Pendaftaran antrian pasien untuk layanan rawat jalan poliklinik',
+    description:
+      'Pendaftaran antrian pasien untuk layanan rawat jalan poliklinik',
     icon: Building2,
     accent: 'bg-cyan-50 text-cyan-700 ring-cyan-100',
   },
@@ -31,8 +33,13 @@ const menuItems = [
     icon: UsersRound,
     accent: 'bg-emerald-50 text-emerald-700 ring-emerald-100',
   },
+  {
+    title: 'Ubah Jadwal Kunjungan',
+    description: 'Bantu pasien memindahkan kunjungan yang sudah terdaftar.',
+    icon: CalendarClock,
+    accent: 'bg-amber-50 text-amber-700 ring-amber-100',
+  },
 ]
-
 export function AdministrasiHomeScreen() {
   const dispatch = useDispatch<AppDispatch>()
 
@@ -49,6 +56,11 @@ export function AdministrasiHomeScreen() {
   const openQueueDialog = () => {
     logger.info('administrasi.menu_clicked', { menu: 'antrian_poli' })
     dispatch(openPoliQueueRegistration())
+  }
+
+  const openAppointmentReschedule = () => {
+    logger.info('administrasi.menu_clicked', { menu: 'reschedule' })
+    dispatch(setAdministrasiView('reschedule'))
   }
 
   return (
@@ -128,6 +140,15 @@ export function AdministrasiHomeScreen() {
                         onClick={openQueueDialog}
                       >
                         Daftar antrian
+                      </Button>
+                    ) : item.title === 'Ubah Jadwal Kunjungan' ? (
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="mt-auto min-h-11 justify-start px-0 pt-6 text-sm font-semibold text-amber-700"
+                        onClick={openAppointmentReschedule}
+                      >
+                        Bantu ubah jadwal
                       </Button>
                     ) : (
                       <span className="mt-auto inline-flex min-h-11 items-center pt-6 text-sm font-semibold text-slate-500">

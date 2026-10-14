@@ -51,7 +51,7 @@ export function assertAuthorizedStaff(role?: string): void {
     !role ||
     !(AUTHORIZED_SCHEDULE_ROLES as readonly string[]).includes(role)
   ) {
-    logger.warn('schedule.unauthorized_access_attempt', { role })
+    logger.warn('staff.unauthorized_access_attempt', { role })
     throw new UnauthorizedScheduleError()
   }
 }

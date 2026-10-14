@@ -41,6 +41,7 @@ import { Route as ApiEncountersReferralRejectRouteImport } from './routes/api/en
 import { Route as ApiEncountersReferralReviseRouteImport } from './routes/api/encounters/referral-revise'
 import { Route as ApiEncountersRescheduleRouteImport } from './routes/api/encounters/reschedule'
 import { Route as ApiEncountersRevisePrescriptionRouteImport } from './routes/api/encounters/revise-prescription'
+import { Route as ApiEncountersStaffRescheduleRouteImport } from './routes/api/encounters/staff-reschedule'
 import { Route as ApiFacilitiesIndexRouteImport } from './routes/api/facilities/index'
 import { Route as ApiFacilitiesDeleteRouteImport } from './routes/api/facilities/delete'
 import { Route as ApiFacilitiesDoctorsRouteImport } from './routes/api/facilities/doctors'
@@ -225,6 +226,12 @@ const ApiEncountersRevisePrescriptionRoute =
     path: '/api/encounters/revise-prescription',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiEncountersStaffRescheduleRoute =
+  ApiEncountersStaffRescheduleRouteImport.update({
+    id: '/api/encounters/staff-reschedule',
+    path: '/api/encounters/staff-reschedule',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiFacilitiesIndexRoute = ApiFacilitiesIndexRouteImport.update({
   id: '/api/facilities/',
   path: '/api/facilities/',
@@ -336,6 +343,7 @@ export interface FileRoutesByFullPath {
   '/api/encounters/referral-revise': typeof ApiEncountersReferralReviseRoute
   '/api/encounters/reschedule': typeof ApiEncountersRescheduleRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
+  '/api/encounters/staff-reschedule': typeof ApiEncountersStaffRescheduleRoute
   '/api/facilities/delete': typeof ApiFacilitiesDeleteRoute
   '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
   '/api/facilities/update': typeof ApiFacilitiesUpdateRoute
@@ -385,6 +393,7 @@ export interface FileRoutesByTo {
   '/api/encounters/referral-revise': typeof ApiEncountersReferralReviseRoute
   '/api/encounters/reschedule': typeof ApiEncountersRescheduleRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
+  '/api/encounters/staff-reschedule': typeof ApiEncountersStaffRescheduleRoute
   '/api/facilities/delete': typeof ApiFacilitiesDeleteRoute
   '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
   '/api/facilities/update': typeof ApiFacilitiesUpdateRoute
@@ -435,6 +444,7 @@ export interface FileRoutesById {
   '/api/encounters/referral-revise': typeof ApiEncountersReferralReviseRoute
   '/api/encounters/reschedule': typeof ApiEncountersRescheduleRoute
   '/api/encounters/revise-prescription': typeof ApiEncountersRevisePrescriptionRoute
+  '/api/encounters/staff-reschedule': typeof ApiEncountersStaffRescheduleRoute
   '/api/facilities/delete': typeof ApiFacilitiesDeleteRoute
   '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
   '/api/facilities/update': typeof ApiFacilitiesUpdateRoute
@@ -486,6 +496,7 @@ export interface FileRouteTypes {
     | '/api/encounters/referral-revise'
     | '/api/encounters/reschedule'
     | '/api/encounters/revise-prescription'
+    | '/api/encounters/staff-reschedule'
     | '/api/facilities/delete'
     | '/api/facilities/doctors'
     | '/api/facilities/update'
@@ -535,6 +546,7 @@ export interface FileRouteTypes {
     | '/api/encounters/referral-revise'
     | '/api/encounters/reschedule'
     | '/api/encounters/revise-prescription'
+    | '/api/encounters/staff-reschedule'
     | '/api/facilities/delete'
     | '/api/facilities/doctors'
     | '/api/facilities/update'
@@ -584,6 +596,7 @@ export interface FileRouteTypes {
     | '/api/encounters/referral-revise'
     | '/api/encounters/reschedule'
     | '/api/encounters/revise-prescription'
+    | '/api/encounters/staff-reschedule'
     | '/api/facilities/delete'
     | '/api/facilities/doctors'
     | '/api/facilities/update'
@@ -631,6 +644,7 @@ export interface RootRouteChildren {
   ApiEncountersReferralReviseRoute: typeof ApiEncountersReferralReviseRoute
   ApiEncountersRescheduleRoute: typeof ApiEncountersRescheduleRoute
   ApiEncountersRevisePrescriptionRoute: typeof ApiEncountersRevisePrescriptionRoute
+  ApiEncountersStaffRescheduleRoute: typeof ApiEncountersStaffRescheduleRoute
   ApiFacilitiesDeleteRoute: typeof ApiFacilitiesDeleteRoute
   ApiFacilitiesDoctorsRoute: typeof ApiFacilitiesDoctorsRoute
   ApiFacilitiesUpdateRoute: typeof ApiFacilitiesUpdateRoute
@@ -875,6 +889,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiEncountersRevisePrescriptionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/encounters/staff-reschedule': {
+      id: '/api/encounters/staff-reschedule'
+      path: '/api/encounters/staff-reschedule'
+      fullPath: '/api/encounters/staff-reschedule'
+      preLoaderRoute: typeof ApiEncountersStaffRescheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/facilities/': {
       id: '/api/facilities/'
       path: '/api/facilities'
@@ -1044,6 +1065,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEncountersReferralReviseRoute: ApiEncountersReferralReviseRoute,
   ApiEncountersRescheduleRoute: ApiEncountersRescheduleRoute,
   ApiEncountersRevisePrescriptionRoute: ApiEncountersRevisePrescriptionRoute,
+  ApiEncountersStaffRescheduleRoute: ApiEncountersStaffRescheduleRoute,
   ApiFacilitiesDeleteRoute: ApiFacilitiesDeleteRoute,
   ApiFacilitiesDoctorsRoute: ApiFacilitiesDoctorsRoute,
   ApiFacilitiesUpdateRoute: ApiFacilitiesUpdateRoute,
