@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNotNull, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { getSatusehatCredentials } from '#/config/account-seed'
@@ -98,6 +98,8 @@ export async function listEncounters(
     locationIdentifier?: string
     status?: (typeof encounters.$inferSelect)['status']
     date?: string
+    sessionCode?: string
+    scheduleIds?: string[]
     encounterType?: 'ambulatory' | 'inpatient'
     ward?: string
     patientId?: string
@@ -142,7 +144,12 @@ export async function listEncounters(
   }
 
   // Automatically filter out finished encounters older than 24 hours (unless specifically queried)
-  if (!filters.patientId && !filters.status && !filters.incomingReferrals) {
+  if (
+    !filters.patientId &&
+    !filters.status &&
+    !filters.incomingReferrals &&
+    !filters.scheduleIds
+  ) {
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
     conditions.push(
       or(
@@ -168,6 +175,18 @@ export async function listEncounters(
 
   if (filters.locationIdentifier && filters.locationIdentifier !== 'ALL') {
     conditions.push(eq(encounters.locationIdentifier, filters.locationIdentifier))
+  }
+
+  if (filters.date) {
+    conditions.push(eq(encounters.bookingDate, filters.date))
+  }
+
+  if (filters.sessionCode) {
+    conditions.push(eq(encounters.sessionCode, filters.sessionCode))
+  }
+
+  if (filters.scheduleIds) {
+    conditions.push(inArray(encounters.scheduleId, filters.scheduleIds))
   }
 
   if (filters.status) {
@@ -787,6 +806,23 @@ export async function createEncounter(
   return savedEncounter
 }
 
+export class EncounterNotReadyError extends Error {
+  status = 409
+}
+
+function assertEncounterCanBeCalled(encounter: typeof encounters.$inferSelect) {
+  if (encounter.status !== 'planned') return
+
+  logger.warn('encounter.unattended_call_blocked', {
+    organization: encounter.satusehatOrganization,
+    encounterId: encounter.id,
+    status: encounter.status,
+  })
+  throw new EncounterNotReadyError(
+    'Pasien belum hadir dan belum dapat dipanggil',
+  )
+}
+
 export async function updateEncounterStatus(
   organization: SatusehatOrganization,
   encounterId: string,
@@ -806,6 +842,9 @@ export async function updateEncounterStatus(
     throw new Error('Encounter not found')
   }
 
+  if (status === 'in-progress') {
+    assertEncounterCanBeCalled(encounter)
+  }
   const now = new Date()
   const periodEnd = status === 'finished' || status === 'cancelled' ? now : encounter.periodEnd
 

@@ -112,8 +112,3 @@ export interface NotificationItem {
   read: boolean
   type: 'info' | 'success' | 'alert'
 }
-
-export interface PoliOption {
-  value: string
-  label: string
-}

@@ -1,6 +1,11 @@
 import axios from 'axios'
 import { broadcastQueueUpdate } from '#/lib/realtime-events'
 
+import type {
+  DoctorQueueFilters,
+  DoctorQueueSession,
+} from '#/types/doctor-queue'
+
 export type EncounterItem = {
   id: string
   resourceType: string
@@ -16,7 +21,14 @@ export type EncounterItem = {
   locationIdentifier: string
   practitionerId: string | null
   practitionerName: string | null
-  status: 'planned' | 'arrived' | 'triaged' | 'in-progress' | 'onleave' | 'finished' | 'cancelled'
+  status:
+    | 'planned'
+    | 'arrived'
+    | 'triaged'
+    | 'in-progress'
+    | 'onleave'
+    | 'finished'
+    | 'cancelled'
   complaint?: string | null
   encounterType?: 'ambulatory' | 'inpatient'
   ward?: string | null
@@ -40,7 +52,8 @@ export type EncounterItem = {
   // Pharmacy fields
   prescription?: string | null
   pharmacyQueueNumber?: string | null
-  pharmacyStatus?: 'pending' | 'issue' | 'revised' | 'prepared' | 'completed' | null
+  pharmacyStatus?:
+    'pending' | 'issue' | 'revised' | 'prepared' | 'completed' | null
   pharmacyIssueMessage?: string | null
   pharmacyIssueAt?: string | null
   pharmacyPreparedAt?: string | null
@@ -100,6 +113,19 @@ export type DoctorAssessmentInput = {
   actionDetails?: Record<string, unknown>
 }
 
+export type DoctorQueueResult = {
+  data: EncounterItem[]
+  sessions: DoctorQueueSession[]
+}
+
+export async function fetchDoctorQueue(params?: DoctorQueueFilters) {
+  const res = await axios.get<DoctorQueueResult>(
+    '/api/encounters/doctor-queue',
+    { params },
+  )
+  return res.data
+}
+
 export async function fetchEncounters(params?: {
   locationIdentifier?: string
   status?: string
@@ -118,7 +144,10 @@ export async function fetchEncounters(params?: {
 }
 
 export async function createPoliQueue(input: CreateEncounterInput) {
-  const res = await axios.post<{ data: EncounterItem }>('/api/encounters', input)
+  const res = await axios.post<{ data: EncounterItem }>(
+    '/api/encounters',
+    input,
+  )
   broadcastQueueUpdate({
     type: 'QUEUE_CREATED',
     encounterId: res.data.data?.id,
@@ -161,7 +190,10 @@ export async function dischargeInpatient(encounterId: string) {
   return res.data.data
 }
 
-export async function reportPharmacyIssue(encounterId: string, issueMessage: string) {
+export async function reportPharmacyIssue(
+  encounterId: string,
+  issueMessage: string,
+) {
   const res = await axios.post<{ data: EncounterItem }>(
     '/api/encounters/pharmacy-issue',
     { encounterId, issueMessage },
@@ -242,4 +274,3 @@ export async function reviseReferral(
   )
   return res.data.data
 }
-

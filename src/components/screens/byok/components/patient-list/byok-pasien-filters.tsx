@@ -5,6 +5,7 @@ import { Input } from '#/components/ui/input'
 
 export type StatusFilterType =
   | 'all'
+  | 'planned'
   | 'waiting'
   | 'in-progress'
   | 'issue'
@@ -13,6 +14,7 @@ export type StatusFilterType =
 
 export interface FilterStats {
   total: number
+  planned: number
   waiting: number
   inProgress: number
   issue: number
@@ -82,6 +84,20 @@ export function ByokPasienFilters({
           <span>Semua</span>
           <span className="px-1.5 py-0.2 rounded-full bg-background/30 text-[10px] font-mono">
             {stats.total}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onStatusFilterChange('planned')}
+          className={`px-3 py-1.5 rounded-lg font-medium transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
+            statusFilter === 'planned'
+              ? 'bg-slate-500 text-white font-semibold shadow-xs'
+              : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
+          }`}
+        >
+          <span>Belum Hadir</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-background/30 text-[10px] font-mono">
+            {stats.planned}
           </span>
         </button>
 

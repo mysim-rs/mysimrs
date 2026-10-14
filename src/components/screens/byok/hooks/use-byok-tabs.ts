@@ -1,13 +1,20 @@
 import * as React from 'react'
+import { useDispatch, useSelector } from 'react-redux'
 import { toast } from 'sonner'
 
-import { getDoctorPoliIdentifier, normalizePoliIdentifier, POLI_OPTIONS } from '#/config/poliklinik'
-import { authClient } from '#/lib/auth-client'
+import { normalizePoliIdentifier } from '#/config/poliklinik'
+import { logger } from '#/lib/logger'
 import { subscribeToQueueUpdates } from '#/lib/realtime-events'
-import { fetchEncounters, updateEncounterStatus } from '#/services/encounter-api.service'
+import {
+  fetchDoctorQueue,
+  updateEncounterStatus,
+} from '#/services/encounter-api.service'
 import type { EncounterItem } from '#/services/encounter-api.service'
-import { DEFAULT_CENTER_TABS, DUMMY_ENCOUNTERS, INITIAL_NOTIFICATIONS } from '../data/dummy-data'
+import { setDoctorQueueState } from '#/store/app-slice'
+import type { AppDispatch, RootState } from '#/store/store'
+import { DEFAULT_CENTER_TABS, INITIAL_NOTIFICATIONS } from '../data/dummy-data'
 import type { CenterDocTab, NotificationItem } from '../types'
+import { createQueueNotifications } from '../queue-notifications'
 
 export function useByokTabs(
   setMentionedPatient: (patient: EncounterItem | null) => void,
@@ -15,83 +22,68 @@ export function useByokTabs(
   onStartExamSession?: (encounter: EncounterItem) => void,
   initialPoliId?: string,
 ) {
-  const { data: session } = authClient.useSession()
-  const userEmail = session?.user?.email
-  const defaultPoli = getDoctorPoliIdentifier(userEmail) || 'POLI-UMUM'
-  const [selectedPoli, setSelectedPoli] = React.useState<string>(
-    initialPoliId ? normalizePoliIdentifier(initialPoliId) : defaultPoli,
+  const dispatch = useDispatch<AppDispatch>()
+  const { selectedPoli, queueDate, selectedScheduleId, availableSessions } =
+    useSelector((state: RootState) => state.app.doctorQueue)
+  const setSelectedPoli = React.useCallback(
+    (value: string) =>
+      dispatch(
+        setDoctorQueueState({ selectedPoli: value, selectedScheduleId: '' }),
+      ),
+    [dispatch],
   )
+  const setQueueDate = React.useCallback(
+    (value: string) =>
+      dispatch(
+        setDoctorQueueState({ queueDate: value, selectedScheduleId: '' }),
+      ),
+    [dispatch],
+  )
+  const setSelectedScheduleId = (value: string) =>
+    dispatch(setDoctorQueueState({ selectedScheduleId: value }))
 
   React.useEffect(() => {
-    if (initialPoliId) {
-      setSelectedPoli(normalizePoliIdentifier(initialPoliId))
-    } else if (userEmail) {
-      const assigned = getDoctorPoliIdentifier(userEmail)
-      if (assigned) {
-        setSelectedPoli(assigned)
-      }
-    }
-  }, [initialPoliId, userEmail])
+    setSelectedPoli(
+      initialPoliId ? normalizePoliIdentifier(initialPoliId) : 'ALL',
+    )
+  }, [initialPoliId, setSelectedPoli])
 
   const [activeTabId, setActiveTabId] = React.useState('notebook')
   const [centerTabs, setCenterTabs] =
     React.useState<CenterDocTab[]>(DEFAULT_CENTER_TABS)
-  const [encountersList, setEncountersList] =
-    React.useState<EncounterItem[]>(DUMMY_ENCOUNTERS)
+  const [encountersList, setEncountersList] = React.useState<EncounterItem[]>(
+    [],
+  )
   const [notifications, setNotifications] = React.useState<NotificationItem[]>(
     INITIAL_NOTIFICATIONS,
   )
   const unreadCount = notifications.filter((n) => !n.read).length
   const centerTabsRef = React.useRef<HTMLDivElement>(null)
+  const availablePoliList = React.useMemo(() => {
+    const poliByIdentifier = new Map(
+      availableSessions.map((session) => [
+        session.locationIdentifier,
+        { value: session.locationIdentifier, label: session.locationName },
+      ]),
+    )
+    return [
+      { value: 'ALL', label: 'Semua poli tugas' },
+      ...poliByIdentifier.values(),
+    ]
+  }, [availableSessions])
 
-  // 1. Fetch live encounters from SIMRS backend for selected poliklinik
-  const loadEncounters = React.useCallback(async (silent = false) => {
-    try {
-      const data = await fetchEncounters({
-        locationIdentifier: selectedPoli,
-      })
-      if (data) {
-        setEncountersList(data)
-
-        // Generate dynamic notifications from real issues
-        const newNotifs: NotificationItem[] = []
-        data.forEach((enc) => {
-          if (enc.pharmacyStatus === 'issue') {
-            newNotifs.push({
-              id: `notif-pharmacy-${enc.id}`,
-              title: `Kendala Farmasi: ${enc.patientName}`,
-              description: `Pesan Apotek: ${enc.pharmacyIssueMessage || 'Stok obat kosong'}`,
-              category: 'FARMASI',
-              summary: `Farmasi membutuhkan penyesuaian resep obat untuk pasien ${enc.patientName} (${enc.queueNumber}).`,
-              time: 'Baru saja',
-              read: false,
-              type: 'alert',
-              metrics: [
-                { label: 'Pasien', value: enc.patientName },
-                { label: 'No. Antrian', value: enc.queueNumber },
-                { label: 'Status Resep', value: 'Perlu Revisi' },
-              ],
-            })
-          }
-          if (enc.actionType === 'rujukan_eksternal' && enc.referralStatus === 'rejected') {
-            newNotifs.push({
-              id: `notif-referral-${enc.id}`,
-              title: `Rujukan Ditolak: ${enc.patientName}`,
-              description: `Alasan penolakan: ${enc.referralRejectionReason || 'Kapasitas penuh'}`,
-              category: 'RUJUKAN',
-              summary: `Rujukan eksternal pasien ${enc.patientName} ke ${enc.referralTargetHospital} ditolak oleh RS tujuan.`,
-              time: 'Baru saja',
-              read: false,
-              type: 'alert',
-              metrics: [
-                { label: 'Pasien', value: enc.patientName },
-                { label: 'RS Tujuan', value: String(enc.referralTargetHospital) },
-                { label: 'Status', value: 'Ditolak' },
-              ],
-            })
-          }
+  const loadEncounters = React.useCallback(
+    async (silent = false) => {
+      try {
+        const result = await fetchDoctorQueue({
+          date: queueDate,
+          locationIdentifier: selectedPoli,
+          scheduleId: selectedScheduleId || undefined,
         })
+        dispatch(setDoctorQueueState({ availableSessions: result.sessions }))
+        setEncountersList(result.data)
 
+        const newNotifs = createQueueNotifications(result.data)
         if (newNotifs.length > 0) {
           setNotifications((prev) => {
             const existingIds = new Set(prev.map((n) => n.id))
@@ -99,13 +91,26 @@ export function useByokTabs(
             return [...additions, ...prev]
           })
         }
+      } catch (error) {
+        setEncountersList([])
+        dispatch(setDoctorQueueState({ availableSessions: [] }))
+        if (!silent) {
+          logger.error('doctor_queue.client_fetch_failed', {
+            date: queueDate,
+            locationIdentifier: selectedPoli,
+            scheduleId: selectedScheduleId || null,
+            error: error instanceof Error ? error.message : String(error),
+          })
+          toast.error('Gagal memuat antrian sesi praktik')
+        }
       }
-    } catch {
-      if (!silent) {
-        // Silently use fallback DUMMY_ENCOUNTERS if network unavailable
-      }
-    }
-  }, [selectedPoli])
+    },
+    [dispatch, queueDate, selectedPoli, selectedScheduleId],
+  )
+
+  React.useEffect(() => {
+    setEncountersList([])
+  }, [queueDate, selectedPoli, selectedScheduleId])
 
   React.useEffect(() => {
     loadEncounters()
@@ -183,19 +188,23 @@ export function useByokTabs(
 
   // 3. Doctor clicks "Periksa Pasien" -> Proactive AI Examination
   const handlePeriksaPasien = (encounter: EncounterItem) => {
-    const isArrived = encounter.status === 'arrived'
-    const currentEncounter: EncounterItem = isArrived
+    const isReadyToCall =
+      encounter.status === 'arrived' || encounter.status === 'triaged'
+    const currentEncounter: EncounterItem = isReadyToCall
       ? { ...encounter, status: 'in-progress' }
       : encounter
 
-    if (isArrived) {
-      // Optimistically update list to 'in-progress'
+    if (isReadyToCall) {
       setEncountersList((prev) =>
-        prev.map((e) => (e.id === encounter.id ? { ...e, status: 'in-progress' } : e)),
+        prev.map((item) =>
+          item.id === encounter.id ? { ...item, status: 'in-progress' } : item,
+        ),
       )
-      // Persist status change to backend & SATUSEHAT
-      updateEncounterStatus(encounter.id, 'in-progress').catch(() => {
-        // Silently handled or updated on next sub-second poll
+      updateEncounterStatus(encounter.id, 'in-progress').catch((error) => {
+        logger.error('doctor_queue.patient_call_failed', {
+          encounterId: encounter.id,
+          error: error instanceof Error ? error.message : String(error),
+        })
       })
     }
 
@@ -242,7 +251,7 @@ export function useByokTabs(
     focusChatInput()
 
     toast.success(
-      isArrived
+      isReadyToCall
         ? `Pemeriksaan ${encounter.patientName} dimulai! Status berubah ke Sedang Diperiksa.`
         : `Melanjutkan pemeriksaan ${encounter.patientName} bersama AI Assistant.`,
     )
@@ -276,9 +285,14 @@ export function useByokTabs(
     handleCloseTab,
     handlePeriksaPasien,
     handleOpenNotification,
-    reloadEncounters: () => loadEncounters(true),
     selectedPoli,
     setSelectedPoli,
-    availablePoliList: POLI_OPTIONS,
+    queueDate,
+    setQueueDate,
+    selectedScheduleId,
+    setSelectedScheduleId,
+    availableSessions,
+    availablePoliList,
+    reloadEncounters: () => loadEncounters(true),
   }
 }

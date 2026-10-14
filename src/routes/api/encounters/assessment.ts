@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { json } from '@tanstack/react-start'
 
-import { requireSessionOrganization } from '#/lib/auth-session'
+import { handleApiError, requireSessionOrganization } from '#/lib/auth-session'
 import {
   doctorAssessmentInputSchema,
   submitDoctorAssessment,
@@ -18,7 +18,10 @@ export const Route = createFileRoute('/api/encounters/assessment')({
 
           if (!parsed.success) {
             return json(
-              { error: 'Invalid assessment payload', issues: parsed.error.issues },
+              {
+                error: 'Invalid assessment payload',
+                issues: parsed.error.issues,
+              },
               { status: 400 },
             )
           }
@@ -26,15 +29,8 @@ export const Route = createFileRoute('/api/encounters/assessment')({
           const result = await submitDoctorAssessment(organization, parsed.data)
           return json({ data: result }, { status: 200 })
         } catch (error) {
-          return json(
-            {
-              error:
-                error instanceof Error
-                  ? error.message
-                  : 'Failed to submit assessment',
-            },
-            { status: 500 },
-          )
+          const result = handleApiError(error, 'Failed to submit assessment')
+          return json(result.body, { status: result.status })
         }
       },
     },

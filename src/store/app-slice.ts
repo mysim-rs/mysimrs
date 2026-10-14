@@ -1,9 +1,19 @@
 import { createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 
+import { formatDateString } from '#/helpers/schedule-date.helper'
+import type { DoctorQueueSession } from '#/types/doctor-queue'
+
 type AppStatus = 'idle' | 'loading' | 'ready' | 'error'
 export type AdministrasiView = 'home' | 'rujukan' | 'reschedule'
 export type PatientRegistrationStep = 1 | 2 | 3
+
+export type DoctorQueueState = {
+  selectedPoli: string
+  queueDate: string
+  selectedScheduleId: string
+  availableSessions: DoctorQueueSession[]
+}
 
 type AppState = {
   status: AppStatus
@@ -15,6 +25,7 @@ type AppState = {
   poliQueueRegistration: {
     isOpen: boolean
   }
+  doctorQueue: DoctorQueueState
 }
 
 const initialState: AppState = {
@@ -22,6 +33,12 @@ const initialState: AppState = {
   administrasiView: 'home',
   patientRegistration: { isOpen: false, step: 1 },
   poliQueueRegistration: { isOpen: false },
+  doctorQueue: {
+    selectedPoli: 'ALL',
+    queueDate: formatDateString(new Date()),
+    selectedScheduleId: '',
+    availableSessions: [],
+  },
 }
 
 const appSlice = createSlice({
@@ -54,6 +71,12 @@ const appSlice = createSlice({
     closePoliQueueRegistration: (state) => {
       state.poliQueueRegistration.isOpen = false
     },
+    setDoctorQueueState: (
+      state,
+      action: PayloadAction<Partial<DoctorQueueState>>,
+    ) => {
+      state.doctorQueue = { ...state.doctorQueue, ...action.payload }
+    },
   },
 })
 
@@ -65,5 +88,6 @@ export const {
   setPatientRegistrationStep,
   openPoliQueueRegistration,
   closePoliQueueRegistration,
+  setDoctorQueueState,
 } = appSlice.actions
 export const appReducer = appSlice.reducer
