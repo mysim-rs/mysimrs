@@ -14,14 +14,14 @@ import { z } from 'zod'
 
 import { type SatusehatOrganization } from '#/config/account-seed'
 import { db } from '#/db'
-import { chatConversations, chatMessages, encounters, patients } from '#/db/schema'
-import { TENANTS, type TenantInfo } from '#/lib/tenant'
-import { type ChatMessageDto, type ConversationState } from '#/types/ai-chat'
+import { encounters, patients } from '#/db/schema'
+import { TENANTS } from '#/lib/tenant'
+import { type ChatMessageDto } from '#/types/ai-chat'
+import { extractScheduleDate, extractScheduleQuery } from '#/helpers/ai-schedule.helper'
+import { lookupDoctorSchedulesForAi } from '#/services/ai-agent-schedule.service'
 import { createEncounter } from './encounter.service'
-import { listFacilities } from './facility.service'
 import { createPatient, getPatientByNik } from './patient.service'
 import { toPatientPayload } from './patient-registration-payload'
-
 // 1. LangGraph State Annotation
 export const AgentStateAnnotation = Annotation.Root({
   messages: Annotation<BaseMessage[]>({
@@ -97,34 +97,41 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
 
   // Tool 2: List Poliklinik & Doctors Schedule
   const listPoliAndDoctors = tool(
-    async () => {
-      const facilitiesList = await listFacilities(organization)
-      const active = facilitiesList.filter((f) => f.status === 'active')
-
-      const formatted = active.map((f) => ({
-        identifier: f.identifier,
-        name: f.name,
-        doctors: f.doctorNames?.length ? f.doctorNames : ['Dokter Jaga Poliklinik'],
-        schedule: 'Senin - Sabtu 08.00 - 16.00 WIB',
-      }))
-
-      setWidget({
-        type: 'quick_chips',
-        data: {
-          chips: active.map((f) => f.name),
-          options: active.map((f) => ({ identifier: f.identifier, name: f.name })),
-        },
-      })
+    async ({ date, query }) => {
+      const result = await lookupDoctorSchedulesForAi(
+        organization,
+        { date, query },
+        setWidget,
+      )
 
       return JSON.stringify({
-        hospital: tenant.name,
-        availablePoliklinik: formatted,
+        hospital: result.hospital,
+        date: result.date,
+        dayName: result.dayName,
+        query: result.query,
+        count: result.totalCount,
+        availableCount: result.availableCount,
+        fullCount: result.fullCount,
+        responseText: result.responseText,
+        schedules: result.schedules,
       })
     },
     {
       name: 'list_poliklinik_and_doctors',
-      description: 'Dapatkan daftar poliklinik aktif dan jadwal dokter yang tersedia di rumah sakit.',
-      schema: z.object({}),
+      description:
+        'Dapatkan jadwal dokter efektif, poliklinik, jam operasional, sisa kuota, dan dokter pengganti dari SIMRS. Wajib menyertakan query poliklinik/spesialisasi/keluhan jika ada (misal: obgyn, kandungan, anak, gigi) dan tanggal jika disebutkan pasien (default hari ini).',
+      schema: z.object({
+        date: z
+          .string()
+          .optional()
+          .describe('Tanggal rencana periksa format YYYY-MM-DD. Default hari ini.'),
+        query: z
+          .string()
+          .optional()
+          .describe(
+            'Nama poliklinik, spesialisasi, nama dokter, atau keluhan awam pasien (contoh: obgyn, kandungan, anak, gigi, sakit perut).',
+          ),
+      }),
     },
   )
 
@@ -445,7 +452,15 @@ export function buildSimrsAgentGraph(
   onWidgetEmitted: (widget: { type: ChatMessageDto['widgetType']; data: any }) => void,
 ) {
   const tools = createSimrsTools(organization, onWidgetEmitted)
-  const toolMap = new Map(tools.map((t) => [t.name, t]))
+  const toolRegistry: Record<
+    string,
+    { invoke: (input: unknown) => Promise<unknown> }
+  > = Object.fromEntries(
+    tools.map((t) => [
+      t.name,
+      t as unknown as { invoke: (input: unknown) => Promise<unknown> },
+    ]),
+  )
   const tenant = TENANTS[organization]
 
   const now = new Date()
@@ -502,6 +517,57 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
   // Node 1: Agent Node (LLM Reasoner + Tool Calling Decision)
   const agentNode = async (state: AgentStateType) => {
     const messages = state.messages
+    const lastMessage = messages[messages.length - 1]
+
+    if (lastMessage instanceof HumanMessage) {
+      const lastUserMsg = lastMessage.content.toString()
+      const lower = lastUserMsg.toLowerCase()
+
+      // Pre-route recognized schedule inquiries directly to SIMRS tool to prevent hallucinations
+      const isScheduleInquiry =
+        lower.includes('jadwal') ||
+        lower.includes('dokter') ||
+        lower.includes('praktek') ||
+        lower.includes('praktik') ||
+        lower.includes('poli') ||
+        lower.includes('obgyn') ||
+        lower.includes('kandungan') ||
+        lower.includes('kebidanan') ||
+        lower.includes('hamil') ||
+        lower.includes('usg') ||
+        lower.includes('anak') ||
+        lower.includes('pediatri') ||
+        lower.includes('bayi') ||
+        lower.includes('balita') ||
+        lower.includes('imunisasi') ||
+        lower.includes('fasilitas')
+
+      if (isScheduleInquiry) {
+        const extractedDate = extractScheduleDate(lastUserMsg)
+        const extractedQuery = extractScheduleQuery(lastUserMsg)
+
+        return {
+          messages: [
+            new AIMessage({
+              content: '',
+              tool_calls: [
+                {
+                  id: `call_${Date.now()}`,
+                  name: 'list_poliklinik_and_doctors',
+                  args: {
+                    date: extractedDate,
+                    query: extractedQuery,
+                  },
+                },
+              ],
+              additional_kwargs: {},
+              invalid_tool_calls: [],
+            }),
+          ],
+        }
+      }
+    }
+
     const model = getLlmModel()
 
     // Add System Message if not present
@@ -530,11 +596,9 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
         if (lastMsg.name === 'check_emergency_triage') {
           responseText = `⚠️ **PERINGATAN DARURAT MEDIS (TRISE MERAH)**\n\nKondisi gejala yang Anda sebutkan memerlukan tindakan medis darurat segera di IGD **${tenant.name}**.\n\nSilakan segera menuju Instalasi Gawat Darurat (IGD) atau hubungi layanan ambulans darurat: **119** / **${tenant.emergencyPhone}** sekarang juga.`
         } else if (lastMsg.name === 'list_poliklinik_and_doctors') {
-          const list = parsed.availablePoliklinik || []
-          const formatted = list
-            .map((p: any) => `• **${p.name}** (${p.identifier}): ${p.doctors.join(', ')} (Praktek: ${p.schedule})`)
-            .join('\n')
-          responseText = `Berikut adalah daftar poliklinik dan jadwal dokter spesialis yang siap melayani di **${tenant.name}**:\n\n${formatted}\n\nApakah Anda ingin memesan nomor antrian di salah satu poliklinik di atas? Silakan ketik nama poliklinik atau kirimkan NIK Anda.`
+          responseText =
+            parsed.responseText ||
+            `Jadwal dokter di **${tenant.name}** berhasil diambil dari SIMRS.`
         } else if (lastMsg.name === 'check_patient_by_nik') {
           if (parsed.found) {
             responseText = `Data Anda terverifikasi!\n\nNama: **${parsed.name}**\nNIK: **${parsed.nik}**\n\nSilakan pilih poliklinik tujuan untuk mendapatkan nomor antrian pemeriksaan.`
@@ -619,9 +683,18 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
       if (
         lower.includes('jadwal') ||
         lower.includes('dokter') ||
+        lower.includes('praktek') ||
+        lower.includes('praktik') ||
         lower.includes('poli') ||
+        lower.includes('obgyn') ||
+        lower.includes('kandungan') ||
+        lower.includes('kebidanan') ||
+        lower.includes('anak') ||
         lower.includes('fasilitas')
       ) {
+        const extractedDate = extractScheduleDate(lastUserMsg)
+        const extractedQuery = extractScheduleQuery(lastUserMsg)
+
         return {
           messages: [
             new AIMessage({
@@ -630,7 +703,10 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
                 {
                   id: `call_${Date.now()}`,
                   name: 'list_poliklinik_and_doctors',
-                  args: {},
+                  args: {
+                    date: extractedDate,
+                    query: extractedQuery,
+                  },
                 },
               ],
               additional_kwargs: {},
@@ -728,10 +804,10 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
     const toolResults: ToolMessage[] = []
 
     for (const call of toolCalls) {
-      const toolInst = toolMap.get(call.name)
+      const toolInst = toolRegistry[call.name]
       if (toolInst) {
         try {
-          const resultStr = await toolInst.invoke(call.args as any)
+          const resultStr = await toolInst.invoke(call.args)
           toolResults.push(
             new ToolMessage({
               tool_call_id: call.id || call.name,
@@ -776,33 +852,23 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
     if (lastToolMsg.name === 'check_emergency_triage') {
       responseText = `⚠️ **PERINGATAN DARURAT MEDIS (TRISE MERAH)**\n\nKondisi gejala yang Anda sebutkan memerlukan tindakan medis darurat segera di IGD **${tenant.name}**.\n\nSilakan segera menuju Instalasi Gawat Darurat (IGD) atau hubungi layanan ambulans darurat: **119** / **${tenant.emergencyPhone}** sekarang juga.`
     } else if (lastToolMsg.name === 'list_poliklinik_and_doctors') {
-      const list = parsed.availablePoliklinik || []
-      const formatted = list
-        .map(
-          (p: any) =>
-            `• **${p.name}** (${p.identifier}): ${p.doctors.join(', ')} (Praktek: ${p.schedule})`,
-        )
-        .join('\n')
-      responseText = `Berikut adalah daftar poliklinik dan jadwal dokter spesialis yang siap melayani di **${tenant.name}**:\n\n${formatted}\n\nApakah Anda ingin memesan nomor antrian di salah satu poliklinik di atas? Silakan ketik nama poliklinik atau kirimkan NIK Anda.`
+      responseText =
+        parsed.responseText ||
+        `Jadwal dokter di **${tenant.name}** berhasil diambil dari SIMRS.`
     } else if (lastToolMsg.name === 'check_patient_by_nik') {
       if (parsed.found) {
         // Auto check if we have a poli mentioned
         const historyText = state.messages.map((m) => m.content.toString()).join(' ').toLowerCase()
         let targetPoli = 'POLI-UMUM'
-        let poliName = 'Poliklinik Umum'
 
         if (historyText.includes('dalam') || historyText.includes('penyakit dalam')) {
           targetPoli = 'POLI-PENYAKIT-DALAM'
-          poliName = 'Poliklinik Penyakit Dalam'
         } else if (historyText.includes('gigi')) {
           targetPoli = 'POLI-GIGI'
-          poliName = 'Poliklinik Gigi & Mulut'
         } else if (historyText.includes('anak')) {
           targetPoli = 'POLI-ANAK'
-          poliName = 'Poliklinik Anak (Pediatri)'
         } else if (historyText.includes('kandungan') || historyText.includes('obgyn')) {
           targetPoli = 'POLI-KANDUNGAN'
-          poliName = 'Poliklinik Kebidanan & Kandungan'
         }
 
         // Auto book if booking context was clear
@@ -879,16 +945,17 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
     return END
   }
 
-  // Build StateGraph - Pure ReAct Agent Cyclic Graph
+  // Build StateGraph with Deterministic Synthesizer for 100% Data Grounding
   const workflow = new StateGraph(AgentStateAnnotation)
     .addNode('agent', agentNode)
     .addNode('tools', toolNode)
+    .addNode('synthesizer', synthesizerNode)
     .addEdge(START, 'agent')
     .addConditionalEdges('agent', shouldContinue, {
       tools: 'tools',
       [END]: END,
     })
-    .addEdge('tools', 'agent')
-
+    .addEdge('tools', 'synthesizer')
+    .addEdge('synthesizer', END)
   return workflow.compile()
 }

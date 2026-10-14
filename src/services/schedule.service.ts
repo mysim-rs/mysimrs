@@ -10,9 +10,7 @@ import {
   user,
 } from '#/db/schema'
 import {
-  convertDateToDayOfWeek,
   formatDateString,
-  getDayName,
 } from '#/helpers/schedule-date.helper'
 import { logger } from '#/lib/logger'
 import type {
@@ -20,8 +18,6 @@ import type {
   CreateSchedulePayload,
   DayOfWeek,
   PractitionerSchedule,
-  PublicScheduleSearchQuery,
-  PublicScheduleSearchResult,
   ScheduleOverride,
   UpdateScheduleOverridePayload,
   UpdateSchedulePayload,
@@ -649,173 +645,4 @@ export async function listScheduleOverrides(
   return rows
 }
 
-export async function searchPublicSchedules(
-  organization: SatusehatOrganization,
-  query: PublicScheduleSearchQuery,
-): Promise<PublicScheduleSearchResult[]> {
-  logger.info('schedule.public_search_started', {
-    organization,
-    date: query.date,
-    query: query.query || query.poli || query.specialization,
-  })
-
-  const dayOfWeek = convertDateToDayOfWeek(query.date)
-  const formattedDate = formatDateString(query.date)
-  const dayName = getDayName(dayOfWeek)
-
-  const activeSchedules = await db
-    .select()
-    .from(practitionerSchedules)
-    .where(
-      and(
-        eq(practitionerSchedules.satusehatOrganization, organization),
-        eq(practitionerSchedules.status, 'active'),
-        eq(practitionerSchedules.dayOfWeek, dayOfWeek),
-      ),
-    )
-    .orderBy(practitionerSchedules.startTime)
-
-  const overrides = await db
-    .select()
-    .from(scheduleOverrides)
-    .where(
-      and(
-        eq(scheduleOverrides.satusehatOrganization, organization),
-        eq(scheduleOverrides.overrideDate, formattedDate),
-      ),
-    )
-
-  const overrideMap = new Map<string, (typeof overrides)[number]>()
-  for (const ov of overrides) {
-    overrideMap.set(ov.scheduleId, ov)
-  }
-
-  const effectiveSchedules = activeSchedules
-    .filter((schedule) => {
-      const override = overrideMap.get(schedule.id)
-      if (override?.isClosed) {
-        return false
-      }
-      return true
-    })
-    .map((schedule) => {
-      const override = overrideMap.get(schedule.id)
-      const isOverridden = Boolean(override)
-      const isReplacement = Boolean(override?.replacementDoctorId)
-
-      const effectiveStartTime = override?.startTime || schedule.startTime
-      const effectiveEndTime = override?.endTime || schedule.endTime
-      const effectiveDoctorId =
-        override?.replacementDoctorId || schedule.doctorId
-      const effectiveDoctorName =
-        override?.replacementDoctorName || schedule.doctorName
-
-      return {
-        schedule,
-        override,
-        isOverridden,
-        isReplacement,
-        effectiveStartTime,
-        effectiveEndTime,
-        effectiveDoctorId,
-        effectiveDoctorName,
-      }
-    })
-
-  const rawSearchTerm = (
-    query.query ||
-    query.poli ||
-    query.specialization ||
-    ''
-  )
-    .trim()
-    .toLowerCase()
-
-  let filtered = effectiveSchedules
-  if (rawSearchTerm) {
-    const searchTerms = [rawSearchTerm]
-
-    if (rawSearchTerm.includes('anak') || rawSearchTerm.includes('pediatri')) {
-      searchTerms.push('anak', 'pediatri', 'sp.a')
-    } else if (
-      rawSearchTerm.includes('dalam') ||
-      rawSearchTerm.includes('internis')
-    ) {
-      searchTerms.push('penyakit dalam', 'internis', 'sp.pd')
-    } else if (
-      rawSearchTerm.includes('kandungan') ||
-      rawSearchTerm.includes('kebidanan') ||
-      rawSearchTerm.includes('obgyn')
-    ) {
-      searchTerms.push('kebidanan', 'kandungan', 'obgyn', 'sp.og')
-    } else if (rawSearchTerm.includes('gigi')) {
-      searchTerms.push('gigi', 'drg')
-    } else if (rawSearchTerm.includes('umum')) {
-      searchTerms.push('umum')
-    } else if (rawSearchTerm.includes('mata')) {
-      searchTerms.push('mata', 'sp.m')
-    }
-
-    filtered = effectiveSchedules.filter((item) => {
-      const facName = item.schedule.facilityName.toLowerCase()
-      const facId = item.schedule.facilityIdentifier.toLowerCase()
-      const docName = item.effectiveDoctorName.toLowerCase()
-      const originalDocName = item.schedule.doctorName.toLowerCase()
-      const sessLabel = item.schedule.sessionLabel.toLowerCase()
-      const sessCode = item.schedule.sessionCode.toLowerCase()
-
-      return searchTerms.some(
-        (term) =>
-          facName.includes(term) ||
-          facId.includes(term) ||
-          docName.includes(term) ||
-          originalDocName.includes(term) ||
-          sessLabel.includes(term) ||
-          sessCode.includes(term),
-      )
-    })
-  }
-
-  const results: PublicScheduleSearchResult[] = filtered.map((item) => ({
-    id: item.schedule.id,
-    satusehatOrganization: item.schedule.satusehatOrganization,
-    doctor: {
-      id: item.effectiveDoctorId,
-      name: item.effectiveDoctorName,
-    },
-    poli: {
-      id: item.schedule.facilityId,
-      name: item.schedule.facilityName,
-      identifier: item.schedule.facilityIdentifier,
-    },
-    session: {
-      label: item.schedule.sessionLabel,
-      code: item.schedule.sessionCode,
-      startTime: item.effectiveStartTime,
-      endTime: item.effectiveEndTime,
-      quota: item.schedule.quota,
-    },
-    dayOfWeek: item.schedule.dayOfWeek as DayOfWeek,
-    dayName,
-    date: formattedDate,
-    status: item.schedule.status as 'active' | 'inactive',
-    isOverridden: item.isOverridden || undefined,
-    isReplacement: item.isReplacement || undefined,
-    originalDoctor: item.isReplacement
-      ? {
-          id: item.schedule.doctorId,
-          name: item.schedule.doctorName,
-        }
-      : undefined,
-  }))
-
-  logger.success('schedule.public_search_completed', {
-    organization,
-    count: results.length,
-    dayOfWeek,
-    dayName,
-    date: formattedDate,
-  })
-
-  return results
-}
+export { searchPublicSchedules } from './schedule-public-search.service'
