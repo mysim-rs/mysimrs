@@ -52,6 +52,9 @@ import { Route as ApiSchedulesIndexRouteImport } from './routes/api/schedules/in
 import { Route as ApiSchedulesDeleteRouteImport } from './routes/api/schedules/delete'
 import { Route as ApiSchedulesSearchRouteImport } from './routes/api/schedules/search'
 import { Route as ApiSchedulesUpdateRouteImport } from './routes/api/schedules/update'
+import { Route as ApiSchedulesOverridesIndexRouteImport } from './routes/api/schedules/overrides/index'
+import { Route as ApiSchedulesOverridesDeleteRouteImport } from './routes/api/schedules/overrides/delete'
+import { Route as ApiSchedulesOverridesUpdateRouteImport } from './routes/api/schedules/overrides/update'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -276,6 +279,24 @@ const ApiSchedulesUpdateRoute = ApiSchedulesUpdateRouteImport.update({
   path: '/api/schedules/update',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSchedulesOverridesIndexRoute =
+  ApiSchedulesOverridesIndexRouteImport.update({
+    id: '/api/schedules/overrides/',
+    path: '/api/schedules/overrides/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSchedulesOverridesDeleteRoute =
+  ApiSchedulesOverridesDeleteRouteImport.update({
+    id: '/api/schedules/overrides/delete',
+    path: '/api/schedules/overrides/delete',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSchedulesOverridesUpdateRoute =
+  ApiSchedulesOverridesUpdateRouteImport.update({
+    id: '/api/schedules/overrides/update',
+    path: '/api/schedules/overrides/update',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -321,6 +342,9 @@ export interface FileRoutesByFullPath {
   '/api/locations/': typeof ApiLocationsIndexRoute
   '/api/patients/': typeof ApiPatientsIndexRoute
   '/api/schedules/': typeof ApiSchedulesIndexRoute
+  '/api/schedules/overrides/delete': typeof ApiSchedulesOverridesDeleteRoute
+  '/api/schedules/overrides/update': typeof ApiSchedulesOverridesUpdateRoute
+  '/api/schedules/overrides/': typeof ApiSchedulesOverridesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -366,6 +390,9 @@ export interface FileRoutesByTo {
   '/api/locations': typeof ApiLocationsIndexRoute
   '/api/patients': typeof ApiPatientsIndexRoute
   '/api/schedules': typeof ApiSchedulesIndexRoute
+  '/api/schedules/overrides/delete': typeof ApiSchedulesOverridesDeleteRoute
+  '/api/schedules/overrides/update': typeof ApiSchedulesOverridesUpdateRoute
+  '/api/schedules/overrides': typeof ApiSchedulesOverridesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -412,6 +439,9 @@ export interface FileRoutesById {
   '/api/locations/': typeof ApiLocationsIndexRoute
   '/api/patients/': typeof ApiPatientsIndexRoute
   '/api/schedules/': typeof ApiSchedulesIndexRoute
+  '/api/schedules/overrides/delete': typeof ApiSchedulesOverridesDeleteRoute
+  '/api/schedules/overrides/update': typeof ApiSchedulesOverridesUpdateRoute
+  '/api/schedules/overrides/': typeof ApiSchedulesOverridesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -459,6 +489,9 @@ export interface FileRouteTypes {
     | '/api/locations/'
     | '/api/patients/'
     | '/api/schedules/'
+    | '/api/schedules/overrides/delete'
+    | '/api/schedules/overrides/update'
+    | '/api/schedules/overrides/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -504,6 +537,9 @@ export interface FileRouteTypes {
     | '/api/locations'
     | '/api/patients'
     | '/api/schedules'
+    | '/api/schedules/overrides/delete'
+    | '/api/schedules/overrides/update'
+    | '/api/schedules/overrides'
   id:
     | '__root__'
     | '/'
@@ -549,6 +585,9 @@ export interface FileRouteTypes {
     | '/api/locations/'
     | '/api/patients/'
     | '/api/schedules/'
+    | '/api/schedules/overrides/delete'
+    | '/api/schedules/overrides/update'
+    | '/api/schedules/overrides/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -592,6 +631,9 @@ export interface RootRouteChildren {
   ApiLocationsIndexRoute: typeof ApiLocationsIndexRoute
   ApiPatientsIndexRoute: typeof ApiPatientsIndexRoute
   ApiSchedulesIndexRoute: typeof ApiSchedulesIndexRoute
+  ApiSchedulesOverridesDeleteRoute: typeof ApiSchedulesOverridesDeleteRoute
+  ApiSchedulesOverridesUpdateRoute: typeof ApiSchedulesOverridesUpdateRoute
+  ApiSchedulesOverridesIndexRoute: typeof ApiSchedulesOverridesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -897,6 +939,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSchedulesUpdateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/schedules/overrides/': {
+      id: '/api/schedules/overrides/'
+      path: '/api/schedules/overrides'
+      fullPath: '/api/schedules/overrides/'
+      preLoaderRoute: typeof ApiSchedulesOverridesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/schedules/overrides/delete': {
+      id: '/api/schedules/overrides/delete'
+      path: '/api/schedules/overrides/delete'
+      fullPath: '/api/schedules/overrides/delete'
+      preLoaderRoute: typeof ApiSchedulesOverridesDeleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/schedules/overrides/update': {
+      id: '/api/schedules/overrides/update'
+      path: '/api/schedules/overrides/update'
+      fullPath: '/api/schedules/overrides/update'
+      preLoaderRoute: typeof ApiSchedulesOverridesUpdateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -973,6 +1036,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLocationsIndexRoute: ApiLocationsIndexRoute,
   ApiPatientsIndexRoute: ApiPatientsIndexRoute,
   ApiSchedulesIndexRoute: ApiSchedulesIndexRoute,
+  ApiSchedulesOverridesDeleteRoute: ApiSchedulesOverridesDeleteRoute,
+  ApiSchedulesOverridesUpdateRoute: ApiSchedulesOverridesUpdateRoute,
+  ApiSchedulesOverridesIndexRoute: ApiSchedulesOverridesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

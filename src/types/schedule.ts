@@ -83,4 +83,45 @@ export interface PublicScheduleSearchResult {
   dayName: string
   date: string
   status: ScheduleStatus
+  isOverridden?: boolean
+  isReplacement?: boolean
+  originalDoctor?: {
+    id: string
+    name: string
+  }
+}
+
+export interface ScheduleOverride {
+  id: string
+  satusehatOrganization: SatusehatOrganization
+  scheduleId: string
+  overrideDate: string
+  isClosed: boolean
+  startTime: string | null
+  endTime: string | null
+  replacementDoctorId: string | null
+  replacementDoctorName: string | null
+  reason: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface CreateScheduleOverridePayload {
+  scheduleId: string
+  overrideDate: string
+  isClosed?: boolean
+  startTime?: string | null
+  endTime?: string | null
+  replacementDoctorId?: string | null
+  replacementDoctorName?: string | null
+  reason?: string | null
+}
+
+export interface UpdateScheduleOverridePayload {
+  isClosed?: boolean
+  startTime?: string | null
+  endTime?: string | null
+  replacementDoctorId?: string | null
+  replacementDoctorName?: string | null
+  reason?: string | null
 }
