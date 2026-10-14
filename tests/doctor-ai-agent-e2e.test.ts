@@ -71,6 +71,7 @@ describe('Doctor AI Agent Harness: Complete E2E Lifecycle Workflows', () => {
     const enc = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: new Date().toISOString().split('T')[0],
       complaint: 'Demam dan radang amandel akut',
     })
 
@@ -140,6 +141,7 @@ describe('Doctor AI Agent Harness: Complete E2E Lifecycle Workflows', () => {
     const encOrigin = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: new Date().toISOString().split('T')[0],
       complaint: 'Gula darah sewaktu 320 mg/dl sering haus',
     })
 
@@ -181,6 +183,7 @@ describe('Doctor AI Agent Harness: Complete E2E Lifecycle Workflows', () => {
     const encOrigin = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: new Date().toISOString().split('T')[0],
       complaint: 'Nyeri perut kanan bawah curiga appendisitis',
     })
 
@@ -242,6 +245,7 @@ describe('Doctor AI Agent Harness: Complete E2E Lifecycle Workflows', () => {
     const clinicEnc = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: new Date().toISOString().split('T')[0],
       complaint: 'Demam tinggi 4 hari, mimisan dan trombosit 45.000',
     })
 
@@ -288,6 +292,7 @@ describe('Doctor AI Agent Harness: Complete E2E Lifecycle Workflows', () => {
     const enc = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: new Date().toISOString().split('T')[0],
       complaint: 'Kontrol rutin tekanan darah bulanan',
     })
 

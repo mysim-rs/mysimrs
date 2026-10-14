@@ -62,6 +62,7 @@ describe('E2E Doctor AI Agent: External Referral to RS B & SATUSEHAT Verificatio
     const encounterA = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: new Date().toISOString().split('T')[0],
       complaint: 'Benjolan leher membesar progresif dicurigai massa tiroid maligna butuh tindakan bedah onkologi',
     })
 

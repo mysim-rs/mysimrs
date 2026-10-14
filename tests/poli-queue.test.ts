@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 import { db } from '#/db'
-import { encounters, patients } from '#/db/schema'
+import { encounters, facilities, patients, practitionerSchedules, user } from '#/db/schema'
+import { convertDateToDayOfWeek } from '#/helpers/schedule-date.helper'
 import { createEncounter, listEncounters } from '#/services/encounter.service'
 
 test('registers patient to poli queue and creates SATUSEHAT Encounter', async () => {
@@ -32,16 +33,71 @@ test('registers patient to poli queue and creates SATUSEHAT Encounter', async ()
   expect(patient).toBeDefined()
   expect(patient.satusehatId).toBe('P20396256578')
 
-  // Register to Poliklinik Umum
+  const todayStr = new Date().toISOString().split('T')[0]
+  const dayOfWeek = convertDateToDayOfWeek(todayStr)
+
+  // Ensure active schedule for POLI-UMUM exists on this day
+  let [schedule] = await db
+    .select()
+    .from(practitionerSchedules)
+    .where(
+      and(
+        eq(practitionerSchedules.satusehatOrganization, 'A'),
+        eq(practitionerSchedules.facilityIdentifier, 'POLI-UMUM'),
+        eq(practitionerSchedules.dayOfWeek, dayOfWeek),
+        eq(practitionerSchedules.status, 'active'),
+      ),
+    )
+    .limit(1)
+
+  if (!schedule) {
+    const [doc] = await db
+      .select()
+      .from(user)
+      .where(and(eq(user.satusehatOrganization, 'A'), eq(user.role, 'dokter')))
+      .limit(1)
+
+    const [fac] = await db
+      .select()
+      .from(facilities)
+      .where(
+        and(
+          eq(facilities.satusehatOrganization, 'A'),
+          eq(facilities.identifier, 'POLI-UMUM'),
+        ),
+      )
+      .limit(1)
+
+    ;[schedule] = await db
+      .insert(practitionerSchedules)
+      .values({
+        satusehatOrganization: 'A',
+        doctorId: doc.id,
+        doctorName: doc.name,
+        facilityId: fac.id,
+        facilityName: fac.name,
+        facilityIdentifier: fac.identifier,
+        dayOfWeek,
+        sessionLabel: 'Sesi Pagi',
+        sessionCode: 'PAGI',
+        startTime: '08:00',
+        endTime: '12:00',
+        quota: 30,
+        status: 'active',
+      })
+      .returning()
+  }
+
+  // Register to Poliklinik Umum with schedule bound booking
   const encounter = await createEncounter('A', {
     patientId: patient.id,
-    locationIdentifier: 'POLI-UMUM',
+    scheduleId: schedule.id,
+    bookingDate: todayStr,
   })
-
   expect(encounter).toBeDefined()
   expect(encounter.patientName.toLowerCase()).toBe('nopal')
   expect(encounter.locationIdentifier).toBe('POLI-UMUM')
-  expect(encounter.status).toBe('arrived')
+  expect(encounter.status).toBe('planned')
   expect(encounter.queueNumber).toBeTruthy()
 
   console.log('Encounter created successfully:')

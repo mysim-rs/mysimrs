@@ -67,6 +67,7 @@ describe('E2E Verification: Patient Appears in Destination Queues with Latest In
     const enc = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: new Date().toISOString().split('T')[0],
       complaint: 'Demam tinggi dan sakit tenggorokan',
     })
 
@@ -118,6 +119,7 @@ describe('E2E Verification: Patient Appears in Destination Queues with Latest In
     const encOrigin = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: new Date().toISOString().split('T')[0],
       complaint: 'Nyeri dada menjalar ke lengan kiri',
     })
 
@@ -167,6 +169,7 @@ describe('E2E Verification: Patient Appears in Destination Queues with Latest In
     const encOrigin = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: new Date().toISOString().split('T')[0],
       complaint: 'Benjolan tiroid membesar cepat curiga keganasan',
     })
 
@@ -218,6 +221,7 @@ describe('E2E Verification: Patient Appears in Destination Queues with Latest In
     const clinicEnc = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: new Date().toISOString().split('T')[0],
       complaint: 'DHF Grade II trombositopenia 35.000',
     })
 

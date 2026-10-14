@@ -11,6 +11,7 @@ import {
   reportPharmacyIssue,
   reviseDoctorPrescription,
   submitDoctorAssessment,
+  updateEncounterStatus,
 } from '@/services/encounter.service'
 
 describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
@@ -25,13 +26,15 @@ describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
     expect(patient).toBeDefined()
 
     // 2. Doctor opens outpatient encounter
+    const todayStr = new Date().toISOString().split('T')[0]
     const outpatient = await createEncounter('A', {
       patientId: patient.id,
       locationIdentifier: 'POLI-UMUM',
+      bookingDate: todayStr,
       complaint: 'Demam dan radang tenggorokan',
     })
-
-    expect(outpatient.status).toBe('arrived')
+    expect(outpatient.status).toBe('planned')
+    await updateEncounterStatus('A', outpatient.id, 'arrived')
 
     // 3. Doctor prescribes medication
     const doctorExam = await submitDoctorAssessment('A', {
@@ -69,14 +72,14 @@ describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
     expect(queuedItem?.pharmacyQueueNumber).toBe(doctorExam.encounter.pharmacyQueueNumber)
 
     // 4b. Test Ranap (Rawat Inap) prescription gets -R suffix queue number
+    const ranapCreated = await createEncounter('A', {
+      patientId: patient.id,
+      encounterType: 'inpatient',
+      locationIdentifier: 'WARD-MELATI',
+      complaint: 'Observasi DBD Rawat Inap',
+    })
     const ranapExam = await submitDoctorAssessment('A', {
-      encounterId: (
-        await createEncounter('A', {
-          patientId: patient.id,
-          locationIdentifier: 'POLI-UMUM',
-          complaint: 'Observasi DBD Rawat Inap',
-        })
-      ).id,
+      encounterId: ranapCreated.id,
       assessment: {
         diagnosis: 'Dengue Fever',
       },
@@ -147,5 +150,6 @@ describe('Pharmacy (Farmasi) Prescription & Issue Workflow', () => {
     const finalDoctorItem = doctorQueueFinal.find((e) => e.id === outpatient.id)
     expect(finalDoctorItem?.status).toBe('finished')
     expect(finalDoctorItem?.pharmacyStatus).toBe('completed')
-  }, 20000)
+
+}, 20000)
 })

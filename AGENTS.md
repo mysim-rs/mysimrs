@@ -4,6 +4,9 @@ These rules apply to every task in this project unless explicitly overridden.
 Bias: caution over speed on non-trivial work. Use judgment on trivial tasks.
 btw, i use bun
 
+- I prefer stupid simple code instead of smart one
+- No need to create fallback and backward compatibility unless user asking to do so
+
 ## Rule 1 — Think Before Coding
 
 State assumptions explicitly. If uncertain, ask rather than guess.

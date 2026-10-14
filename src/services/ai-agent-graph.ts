@@ -218,13 +218,24 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
 
   // Tool 5: Book Poliklinik Appointment
   const bookPoliklinikAppointment = tool(
-    async ({ patientId, locationIdentifier, complaint, scheduledDate }) => {
+    async ({
+      patientId,
+      scheduleId,
+      locationIdentifier,
+      complaint,
+      bookingDate,
+      scheduledDate,
+    }) => {
+      const targetDate =
+        bookingDate || scheduledDate || new Date().toISOString().split('T')[0]
+
       try {
         const encounter = await createEncounter(organization, {
           patientId,
+          scheduleId,
           locationIdentifier,
           complaint: complaint || 'Pendaftaran mandiri via AI Chat Triage',
-          scheduledDate,
+          bookingDate: targetDate,
         })
 
         setWidget({
@@ -238,7 +249,10 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
             hospitalName: tenant.name,
             satusehatId: encounter.satusehatId,
             createdAt: encounter.createdAt,
-            scheduledDate: scheduledDate || new Date().toISOString().split('T')[0],
+            bookingDate: encounter.bookingDate || targetDate,
+            scheduledDate: encounter.bookingDate || targetDate,
+            sessionCode: encounter.sessionCode,
+            sessionLabel: encounter.sessionLabel,
           },
         })
 
@@ -250,12 +264,16 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
           encounterId: encounter.id,
           hospital: tenant.name,
           satusehatId: encounter.satusehatId,
+          bookingDate: encounter.bookingDate || targetDate,
+          sessionLabel: encounter.sessionLabel,
           message: `Nomor antrian ${encounter.queueNumber} di ${encounter.locationName} berhasil dibuat.`,
         })
       } catch (err) {
+        const errMsg = err instanceof Error ? err.message : 'Kendala teknis'
         return JSON.stringify({
           success: false,
-          message: `Mohon maaf, pembuatan nomor antrian belum berhasil karena kendala teknis sementara. Silakan coba kembali beberapa saat lagi atau hubungi Customer Service kami di ${tenant.phone}.`,
+          error: errMsg,
+          message: `Mohon maaf, pembuatan nomor antrian belum berhasil: ${errMsg}. Silakan coba kembali atau hubungi Customer Service kami di ${tenant.phone}.`,
         })
       }
     },
@@ -264,8 +282,10 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
       description: 'Membuat nomor antrian pemeriksaan poliklinik untuk pasien yang telah terdaftar di SIMRS.',
       schema: z.object({
         patientId: z.string().describe('UUID ID Pasien yang terdaftar'),
-        locationIdentifier: z.string().describe('Kode identifikasi poliklinik tujuan (contoh: POLI-UMUM, POLI-PENYAKIT-DALAM, POLI-GIGI, POLI-ANAK, POLI-KANDUNGAN)'),
-        complaint: z.string().describe('Keluhan utama atau alasan kunjungan pemeriksaan'),
+        scheduleId: z.string().optional().describe('UUID ID jadwal sesi dokter jika dipilih dari daftar'),
+        locationIdentifier: z.string().optional().describe('Kode identifikasi poliklinik tujuan (contoh: POLI-UMUM, POLI-PENYAKIT-DALAM, POLI-GIGI, POLI-ANAK, POLI-KEBIDANAN)'),
+        complaint: z.string().optional().describe('Keluhan utama atau alasan kunjungan pemeriksaan'),
+        bookingDate: z.string().optional().describe('Tanggal rencana kunjungan format YYYY-MM-DD (H-0 s/d H+7)'),
         scheduledDate: z.string().optional().describe('Tanggal rencana kunjungan format YYYY-MM-DD (H-0 s/d H+7)'),
       }),
     },
@@ -790,6 +810,7 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
           const enc = await createEncounter(organization, {
             patientId: parsed.patientId,
             locationIdentifier: targetPoli,
+            bookingDate: new Date().toISOString().split('T')[0],
             complaint: 'Pendaftaran via AI Chat Triage',
           })
 
