@@ -2,7 +2,7 @@ import { createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 
 type AppStatus = 'idle' | 'loading' | 'ready' | 'error'
-export type AdministrasiView = 'home' | 'rujukan'
+export type AdministrasiView = 'home' | 'rujukan' | 'reschedule'
 export type PatientRegistrationStep = 1 | 2 | 3
 
 type AppState = {

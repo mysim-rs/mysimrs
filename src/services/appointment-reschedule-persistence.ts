@@ -2,17 +2,44 @@ import { and, eq, ne, sql } from 'drizzle-orm'
 
 import type { SatusehatOrganization } from '#/config/account-seed'
 import { getPoliklinikByIdentifier } from '#/config/poliklinik'
+import { APPOINTMENT_RESCHEDULE_MINIMUM_NOTICE_MS } from '#/constants/booking'
 import type { DbTransaction } from '#/db'
 import { encounters, encounterQueueSequences, patients } from '#/db/schema'
 import type { practitionerSchedules, scheduleOverrides } from '#/db/schema'
 import { formatSessionQueueCode } from '#/helpers/queue-number.helper'
 import { logger } from '#/lib/logger'
-import { PublicRescheduleError } from '#/types/appointment-reschedule'
+import { AppointmentRescheduleError } from '#/types/appointment-reschedule'
 
-import type { PublicRescheduleInput } from '#/types/appointment-reschedule'
+import type {
+  PublicRescheduleInput,
+  RescheduleActor,
+} from '#/types/appointment-reschedule'
 
 const invalidVerification = () =>
-  new PublicRescheduleError('Data verifikasi tidak cocok', 403)
+  new AppointmentRescheduleError('Data verifikasi tidak cocok', 403)
+
+function assertAppointmentCanBeRescheduled(
+  organization: SatusehatOrganization,
+  old: typeof encounters.$inferSelect,
+) {
+  if (old.status !== 'planned' || !old.scheduleId || !old.bookingDate) {
+    logger.warn('appointment.reschedule_ineligible_status', { organization })
+    throw new AppointmentRescheduleError(
+      'Kunjungan tidak dapat dipindahkan',
+      409,
+    )
+  }
+  if (
+    old.periodStart.getTime() - Date.now() <
+    APPOINTMENT_RESCHEDULE_MINIMUM_NOTICE_MS
+  ) {
+    logger.warn('appointment.reschedule_window_expired', { organization })
+    throw new AppointmentRescheduleError(
+      'Pemindahan hanya dapat dilakukan paling lambat tiga jam sebelum sesi',
+      409,
+    )
+  }
+}
 
 export async function verifyOriginalAppointment(
   tx: DbTransaction,
@@ -57,18 +84,37 @@ export async function verifyOriginalAppointment(
     throw invalidVerification()
   }
 
-  if (old.status !== 'planned' || !old.scheduleId || !old.bookingDate) {
-    logger.warn('appointment.reschedule_ineligible_status', { organization })
-    throw new PublicRescheduleError('Kunjungan tidak dapat dipindahkan', 409)
-  }
-  if (old.periodStart.getTime() - Date.now() < 3 * 60 * 60 * 1000) {
-    logger.warn('appointment.reschedule_window_expired', { organization })
-    throw new PublicRescheduleError(
-      'Pemindahan hanya dapat dilakukan paling lambat tiga jam sebelum sesi',
-      409,
+  assertAppointmentCanBeRescheduled(organization, old)
+
+  return old
+}
+
+export async function verifyStaffAppointment(
+  tx: DbTransaction,
+  organization: SatusehatOrganization,
+  encounterId: string,
+): Promise<typeof encounters.$inferSelect> {
+  const oldRows = await tx
+    .select()
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.id, encounterId),
+        eq(encounters.satusehatOrganization, organization),
+      ),
+    )
+    .for('update')
+    .limit(1)
+  const old = oldRows.at(0)
+  if (!old) {
+    logger.warn('appointment.reschedule_encounter_not_found', { organization })
+    throw new AppointmentRescheduleError(
+      'Kunjungan tidak dapat dipindahkan',
+      404,
     )
   }
 
+  assertAppointmentCanBeRescheduled(organization, old)
   return old
 }
 
@@ -96,7 +142,7 @@ export async function reserveRescheduleQueueNumber(
       organization,
       scheduleId: target.id,
     })
-    throw new PublicRescheduleError('Kuota sesi tujuan telah penuh', 409)
+    throw new AppointmentRescheduleError('Kuota sesi tujuan telah penuh', 409)
   }
 
   const oldQueueRows = await tx
@@ -152,18 +198,25 @@ export async function persistRescheduledAppointment(
   bookingDate: string,
   old: typeof encounters.$inferSelect,
   queueNumber: string,
+  actor: RescheduleActor,
 ) {
   const cancelled = await tx
     .update(encounters)
     .set({
       status: 'cancelled',
-      cancellationReason: 'Rescheduled by patient',
+      cancellationReason:
+        actor.type === 'staff'
+          ? `Rescheduled by staff (${actor.userId})`
+          : 'Rescheduled by patient',
       updatedAt: new Date(),
     })
     .where(and(eq(encounters.id, old.id), eq(encounters.status, 'planned')))
     .returning({ id: encounters.id })
   if (!cancelled.length) {
-    throw new PublicRescheduleError('Kunjungan tidak dapat dipindahkan', 409)
+    throw new AppointmentRescheduleError(
+      'Kunjungan tidak dapat dipindahkan',
+      409,
+    )
   }
 
   const location =

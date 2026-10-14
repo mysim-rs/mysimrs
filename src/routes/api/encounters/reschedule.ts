@@ -5,7 +5,7 @@ import { logger } from '#/lib/logger'
 import { publicRescheduleRateLimitStatus } from '#/lib/public-reschedule-rate-limit'
 import { resolveTenantFromHost } from '#/lib/tenant'
 import {
-  PublicRescheduleError,
+  AppointmentRescheduleError,
   publicRescheduleInputSchema,
 } from '#/types/appointment-reschedule'
 import { reschedulePublicAppointment } from '#/services/appointment-reschedule.service'
@@ -49,7 +49,7 @@ export const Route = createFileRoute('/api/encounters/reschedule')({
           )
           return json({ data })
         } catch (error) {
-          if (error instanceof PublicRescheduleError) {
+          if (error instanceof AppointmentRescheduleError) {
             logger.warn('appointment.reschedule_rejected', {
               organization: tenant.organization,
               status: error.status,
