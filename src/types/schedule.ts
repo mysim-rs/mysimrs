@@ -58,6 +58,7 @@ export interface PublicScheduleSearchQuery {
   query?: string
   poli?: string
   specialization?: string
+  availableOnly?: boolean
 }
 
 export interface PublicScheduleSearchResult {
@@ -78,6 +79,9 @@ export interface PublicScheduleSearchResult {
     startTime: string
     endTime: string
     quota: number
+    bookedQuota: number
+    remainingQuota: number
+    isFull: boolean
   }
   dayOfWeek: DayOfWeek
   dayName: string
