@@ -48,6 +48,10 @@ import { Route as ApiHospitalProfileIndexRouteImport } from './routes/api/hospit
 import { Route as ApiLocationsIndexRouteImport } from './routes/api/locations/index'
 import { Route as ApiPatientsIndexRouteImport } from './routes/api/patients/index'
 import { Route as ApiPatientsPatientIdRouteImport } from './routes/api/patients/$patientId'
+import { Route as ApiSchedulesIndexRouteImport } from './routes/api/schedules/index'
+import { Route as ApiSchedulesDeleteRouteImport } from './routes/api/schedules/delete'
+import { Route as ApiSchedulesSearchRouteImport } from './routes/api/schedules/search'
+import { Route as ApiSchedulesUpdateRouteImport } from './routes/api/schedules/update'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -252,6 +256,26 @@ const ApiPatientsPatientIdRoute = ApiPatientsPatientIdRouteImport.update({
   path: '/api/patients/$patientId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSchedulesIndexRoute = ApiSchedulesIndexRouteImport.update({
+  id: '/api/schedules/',
+  path: '/api/schedules/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSchedulesDeleteRoute = ApiSchedulesDeleteRouteImport.update({
+  id: '/api/schedules/delete',
+  path: '/api/schedules/delete',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSchedulesSearchRoute = ApiSchedulesSearchRouteImport.update({
+  id: '/api/schedules/search',
+  path: '/api/schedules/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSchedulesUpdateRoute = ApiSchedulesUpdateRouteImport.update({
+  id: '/api/schedules/update',
+  path: '/api/schedules/update',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -288,11 +312,15 @@ export interface FileRoutesByFullPath {
   '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
   '/api/facilities/update': typeof ApiFacilitiesUpdateRoute
   '/api/patients/$patientId': typeof ApiPatientsPatientIdRoute
+  '/api/schedules/delete': typeof ApiSchedulesDeleteRoute
+  '/api/schedules/search': typeof ApiSchedulesSearchRoute
+  '/api/schedules/update': typeof ApiSchedulesUpdateRoute
   '/api/encounters/': typeof ApiEncountersIndexRoute
   '/api/facilities/': typeof ApiFacilitiesIndexRoute
   '/api/hospital-profile/': typeof ApiHospitalProfileIndexRoute
   '/api/locations/': typeof ApiLocationsIndexRoute
   '/api/patients/': typeof ApiPatientsIndexRoute
+  '/api/schedules/': typeof ApiSchedulesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -329,11 +357,15 @@ export interface FileRoutesByTo {
   '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
   '/api/facilities/update': typeof ApiFacilitiesUpdateRoute
   '/api/patients/$patientId': typeof ApiPatientsPatientIdRoute
+  '/api/schedules/delete': typeof ApiSchedulesDeleteRoute
+  '/api/schedules/search': typeof ApiSchedulesSearchRoute
+  '/api/schedules/update': typeof ApiSchedulesUpdateRoute
   '/api/encounters': typeof ApiEncountersIndexRoute
   '/api/facilities': typeof ApiFacilitiesIndexRoute
   '/api/hospital-profile': typeof ApiHospitalProfileIndexRoute
   '/api/locations': typeof ApiLocationsIndexRoute
   '/api/patients': typeof ApiPatientsIndexRoute
+  '/api/schedules': typeof ApiSchedulesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -371,11 +403,15 @@ export interface FileRoutesById {
   '/api/facilities/doctors': typeof ApiFacilitiesDoctorsRoute
   '/api/facilities/update': typeof ApiFacilitiesUpdateRoute
   '/api/patients/$patientId': typeof ApiPatientsPatientIdRoute
+  '/api/schedules/delete': typeof ApiSchedulesDeleteRoute
+  '/api/schedules/search': typeof ApiSchedulesSearchRoute
+  '/api/schedules/update': typeof ApiSchedulesUpdateRoute
   '/api/encounters/': typeof ApiEncountersIndexRoute
   '/api/facilities/': typeof ApiFacilitiesIndexRoute
   '/api/hospital-profile/': typeof ApiHospitalProfileIndexRoute
   '/api/locations/': typeof ApiLocationsIndexRoute
   '/api/patients/': typeof ApiPatientsIndexRoute
+  '/api/schedules/': typeof ApiSchedulesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -414,11 +450,15 @@ export interface FileRouteTypes {
     | '/api/facilities/doctors'
     | '/api/facilities/update'
     | '/api/patients/$patientId'
+    | '/api/schedules/delete'
+    | '/api/schedules/search'
+    | '/api/schedules/update'
     | '/api/encounters/'
     | '/api/facilities/'
     | '/api/hospital-profile/'
     | '/api/locations/'
     | '/api/patients/'
+    | '/api/schedules/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -455,11 +495,15 @@ export interface FileRouteTypes {
     | '/api/facilities/doctors'
     | '/api/facilities/update'
     | '/api/patients/$patientId'
+    | '/api/schedules/delete'
+    | '/api/schedules/search'
+    | '/api/schedules/update'
     | '/api/encounters'
     | '/api/facilities'
     | '/api/hospital-profile'
     | '/api/locations'
     | '/api/patients'
+    | '/api/schedules'
   id:
     | '__root__'
     | '/'
@@ -496,11 +540,15 @@ export interface FileRouteTypes {
     | '/api/facilities/doctors'
     | '/api/facilities/update'
     | '/api/patients/$patientId'
+    | '/api/schedules/delete'
+    | '/api/schedules/search'
+    | '/api/schedules/update'
     | '/api/encounters/'
     | '/api/facilities/'
     | '/api/hospital-profile/'
     | '/api/locations/'
     | '/api/patients/'
+    | '/api/schedules/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -535,11 +583,15 @@ export interface RootRouteChildren {
   ApiFacilitiesDoctorsRoute: typeof ApiFacilitiesDoctorsRoute
   ApiFacilitiesUpdateRoute: typeof ApiFacilitiesUpdateRoute
   ApiPatientsPatientIdRoute: typeof ApiPatientsPatientIdRoute
+  ApiSchedulesDeleteRoute: typeof ApiSchedulesDeleteRoute
+  ApiSchedulesSearchRoute: typeof ApiSchedulesSearchRoute
+  ApiSchedulesUpdateRoute: typeof ApiSchedulesUpdateRoute
   ApiEncountersIndexRoute: typeof ApiEncountersIndexRoute
   ApiFacilitiesIndexRoute: typeof ApiFacilitiesIndexRoute
   ApiHospitalProfileIndexRoute: typeof ApiHospitalProfileIndexRoute
   ApiLocationsIndexRoute: typeof ApiLocationsIndexRoute
   ApiPatientsIndexRoute: typeof ApiPatientsIndexRoute
+  ApiSchedulesIndexRoute: typeof ApiSchedulesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -817,6 +869,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPatientsPatientIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/schedules/': {
+      id: '/api/schedules/'
+      path: '/api/schedules'
+      fullPath: '/api/schedules/'
+      preLoaderRoute: typeof ApiSchedulesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/schedules/delete': {
+      id: '/api/schedules/delete'
+      path: '/api/schedules/delete'
+      fullPath: '/api/schedules/delete'
+      preLoaderRoute: typeof ApiSchedulesDeleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/schedules/search': {
+      id: '/api/schedules/search'
+      path: '/api/schedules/search'
+      fullPath: '/api/schedules/search'
+      preLoaderRoute: typeof ApiSchedulesSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/schedules/update': {
+      id: '/api/schedules/update'
+      path: '/api/schedules/update'
+      fullPath: '/api/schedules/update'
+      preLoaderRoute: typeof ApiSchedulesUpdateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -884,21 +964,16 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFacilitiesDoctorsRoute: ApiFacilitiesDoctorsRoute,
   ApiFacilitiesUpdateRoute: ApiFacilitiesUpdateRoute,
   ApiPatientsPatientIdRoute: ApiPatientsPatientIdRoute,
+  ApiSchedulesDeleteRoute: ApiSchedulesDeleteRoute,
+  ApiSchedulesSearchRoute: ApiSchedulesSearchRoute,
+  ApiSchedulesUpdateRoute: ApiSchedulesUpdateRoute,
   ApiEncountersIndexRoute: ApiEncountersIndexRoute,
   ApiFacilitiesIndexRoute: ApiFacilitiesIndexRoute,
   ApiHospitalProfileIndexRoute: ApiHospitalProfileIndexRoute,
   ApiLocationsIndexRoute: ApiLocationsIndexRoute,
   ApiPatientsIndexRoute: ApiPatientsIndexRoute,
+  ApiSchedulesIndexRoute: ApiSchedulesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}
