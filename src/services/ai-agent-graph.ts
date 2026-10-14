@@ -17,8 +17,11 @@ import { db } from '#/db'
 import { encounters, patients } from '#/db/schema'
 import { TENANTS } from '#/lib/tenant'
 import { type ChatMessageDto } from '#/types/ai-chat'
-import { extractScheduleDate, extractScheduleQuery } from '#/helpers/ai-schedule.helper'
+import { detectPreRoutingIntent } from '#/helpers/ai-agent-router.helper'
 import { lookupDoctorSchedulesForAi } from '#/services/ai-agent-schedule.service'
+import { getActiveSpecializationsForTenant } from '#/services/ai-specialization.service'
+import { evaluatePublicTriage } from '#/services/ai-triage.service'
+import { getOfficialTeleconsultationInfo } from '#/services/ai-teleconsultation.service'
 import { createEncounter } from './encounter.service'
 import { createPatient, getPatientByNik } from './patient.service'
 import { toPatientPayload } from './patient-registration-payload'
@@ -395,6 +398,46 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
       }),
     },
   )
+  // Tool 8: List Active Specializations for Tenant
+  const listActiveSpecializations = tool(
+    async () => {
+      const result = await getActiveSpecializationsForTenant(organization)
+      return JSON.stringify(result)
+    },
+    {
+      name: 'list_active_specializations',
+      description: 'Mendapatkan daftar seluruh poliklinik dan spesialisasi medis aktif yang tersedia pada tenant rumah sakit pasien.',
+      schema: z.object({}),
+    },
+  )
+
+  // Tool 9: Evaluate Public Triage Direction from Patient Complaint
+  const evaluateTriageGuidance = tool(
+    async ({ complaint }) => {
+      const result = await evaluatePublicTriage(organization, complaint, setWidget)
+      return JSON.stringify(result)
+    },
+    {
+      name: 'evaluate_triage_guidance',
+      description: 'Mengarahkan pasien ke poliklinik yang sesuai berdasarkan keluhan tanpa memberikan diagnosis medis. Mendeteksi gejala darurat ke IGD.',
+      schema: z.object({
+        complaint: z.string().describe('Keluhan atau gejala kesehatan yang dirasakan pasien'),
+      }),
+    },
+  )
+
+  // Tool 10: Check Official Teleconsultation Information
+  const checkTeleconsultationInfo = tool(
+    async () => {
+      const result = getOfficialTeleconsultationInfo(organization)
+      return JSON.stringify(result)
+    },
+    {
+      name: 'check_teleconsultation_info',
+      description: 'Mengecek ketersediaan dan informasi resmi layanan telekonsultasi rumah sakit tanpa mengarang jam atau tautan fiktif.',
+      schema: z.object({}),
+    },
+  )
 
   return [
     checkEmergencyTriage,
@@ -404,6 +447,9 @@ export const createSimrsTools = (organization: SatusehatOrganization, setWidget:
     bookPoliklinikAppointment,
     checkInpatientRoomStatus,
     contactCustomerService,
+    listActiveSpecializations,
+    evaluateTriageGuidance,
+    checkTeleconsultationInfo,
   ]
 }
 
@@ -521,49 +567,105 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
 
     if (lastMessage instanceof HumanMessage) {
       const lastUserMsg = lastMessage.content.toString()
-      const lower = lastUserMsg.toLowerCase()
+      const detected = detectPreRoutingIntent(lastUserMsg)
 
-      // Pre-route recognized schedule inquiries directly to SIMRS tool to prevent hallucinations
-      const isScheduleInquiry =
-        lower.includes('jadwal') ||
-        lower.includes('dokter') ||
-        lower.includes('praktek') ||
-        lower.includes('praktik') ||
-        lower.includes('poli') ||
-        lower.includes('obgyn') ||
-        lower.includes('kandungan') ||
-        lower.includes('kebidanan') ||
-        lower.includes('hamil') ||
-        lower.includes('usg') ||
-        lower.includes('anak') ||
-        lower.includes('pediatri') ||
-        lower.includes('bayi') ||
-        lower.includes('balita') ||
-        lower.includes('imunisasi') ||
-        lower.includes('fasilitas')
-
-      if (isScheduleInquiry) {
-        const extractedDate = extractScheduleDate(lastUserMsg)
-        const extractedQuery = extractScheduleQuery(lastUserMsg)
-
-        return {
-          messages: [
-            new AIMessage({
-              content: '',
-              tool_calls: [
-                {
-                  id: `call_${Date.now()}`,
-                  name: 'list_poliklinik_and_doctors',
-                  args: {
-                    date: extractedDate,
-                    query: extractedQuery,
+      if (detected) {
+        if (detected.type === 'emergency') {
+          return {
+            messages: [
+              new AIMessage({
+                content: '',
+                tool_calls: [
+                  {
+                    id: `call_${Date.now()}`,
+                    name: 'check_emergency_triage',
+                    args: { symptoms: detected.symptoms },
                   },
-                },
-              ],
-              additional_kwargs: {},
-              invalid_tool_calls: [],
-            }),
-          ],
+                ],
+                additional_kwargs: {},
+                invalid_tool_calls: [],
+              }),
+            ],
+          }
+        }
+
+        if (detected.type === 'teleconsultation') {
+          return {
+            messages: [
+              new AIMessage({
+                content: '',
+                tool_calls: [
+                  {
+                    id: `call_${Date.now()}`,
+                    name: 'check_teleconsultation_info',
+                    args: {},
+                  },
+                ],
+                additional_kwargs: {},
+                invalid_tool_calls: [],
+              }),
+            ],
+          }
+        }
+
+        if (detected.type === 'specialization_list') {
+          return {
+            messages: [
+              new AIMessage({
+                content: '',
+                tool_calls: [
+                  {
+                    id: `call_${Date.now()}`,
+                    name: 'list_active_specializations',
+                    args: {},
+                  },
+                ],
+                additional_kwargs: {},
+                invalid_tool_calls: [],
+              }),
+            ],
+          }
+        }
+
+        if (detected.type === 'triage_direction') {
+          return {
+            messages: [
+              new AIMessage({
+                content: '',
+                tool_calls: [
+                  {
+                    id: `call_${Date.now()}`,
+                    name: 'evaluate_triage_guidance',
+                    args: { complaint: detected.complaint },
+                  },
+                ],
+                additional_kwargs: {},
+                invalid_tool_calls: [],
+              }),
+            ],
+          }
+        }
+
+        if (detected.type === 'schedule') {
+          return {
+            messages: [
+              new AIMessage({
+                content: '',
+                tool_calls: [
+                  {
+                    id: `call_${Date.now()}`,
+                    name: 'list_poliklinik_and_doctors',
+                    args: {
+                      date: detected.date,
+                      query: detected.query,
+                    },
+                  },
+                ],
+                additional_kwargs: {},
+                invalid_tool_calls: [],
+              }),
+            ],
+          }
         }
       }
     }
@@ -627,6 +729,12 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
           }
         } else if (lastMsg.name === 'contact_customer_service') {
           responseText = parsed.message || `Untuk informasi dan bantuan lebih lanjut mengenai hal ini, silakan hubungi Customer Service ${tenant.name} di nomor WhatsApp/Telepon: ${tenant.phone}.`
+        } else if (lastMsg.name === 'list_active_specializations') {
+          responseText = parsed.responseText || `Daftar spesialisasi aktif di ${tenant.name} berhasil diambil.`
+        } else if (lastMsg.name === 'evaluate_triage_guidance') {
+          responseText = parsed.responseText || `Rekomendasi poliklinik untuk keluhan Anda telah disiapkan.`
+        } else if (lastMsg.name === 'check_teleconsultation_info') {
+          responseText = parsed.responseText || `Informasi telekonsultasi resmi ${tenant.name} berhasil diperoleh.`
         } else {
           responseText = `Permintaan Anda telah diproses: ${JSON.stringify(parsed)}`
         }
@@ -644,78 +752,109 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
 
       // 2. Resilient deterministic reasoning fallback for initial user message
       const lastUserMsg = [...messages].reverse().find((m) => m instanceof HumanMessage)?.content?.toString() || ''
-      const lower = lastUserMsg.toLowerCase()
+      const detected = detectPreRoutingIntent(lastUserMsg)
 
-      // Red flag emergency check
-      if (
-        lower.includes('darurat') ||
-        lower.includes('igd') ||
-        lower.includes('ambulans') ||
-        lower.includes('ambulance') ||
-        lower.includes('pingsan') ||
-        lower.includes('tidak sadar') ||
-        lower.includes('sesak') ||
-        (lower.includes('nyeri') && lower.includes('dada')) ||
-        lower.includes('serangan jantung') ||
-        lower.includes('pendarahan') ||
-        lower.includes('kejang') ||
-        lower.includes('stroke')
-      ) {
-        return {
-          messages: [
-            new AIMessage({
-              content: '',
-              tool_calls: [
-                {
-                  id: `call_${Date.now()}`,
-                  name: 'check_emergency_triage',
-                  args: { symptoms: lastUserMsg },
-                },
-              ],
-              additional_kwargs: {},
-              invalid_tool_calls: [],
-            }),
-          ],
-        }
-      }
-
-      // Check doctor / schedule / list poli
-      if (
-        lower.includes('jadwal') ||
-        lower.includes('dokter') ||
-        lower.includes('praktek') ||
-        lower.includes('praktik') ||
-        lower.includes('poli') ||
-        lower.includes('obgyn') ||
-        lower.includes('kandungan') ||
-        lower.includes('kebidanan') ||
-        lower.includes('anak') ||
-        lower.includes('fasilitas')
-      ) {
-        const extractedDate = extractScheduleDate(lastUserMsg)
-        const extractedQuery = extractScheduleQuery(lastUserMsg)
-
-        return {
-          messages: [
-            new AIMessage({
-              content: '',
-              tool_calls: [
-                {
-                  id: `call_${Date.now()}`,
-                  name: 'list_poliklinik_and_doctors',
-                  args: {
-                    date: extractedDate,
-                    query: extractedQuery,
+      if (detected) {
+        if (detected.type === 'emergency') {
+          return {
+            messages: [
+              new AIMessage({
+                content: '',
+                tool_calls: [
+                  {
+                    id: `call_${Date.now()}`,
+                    name: 'check_emergency_triage',
+                    args: { symptoms: detected.symptoms },
                   },
-                },
-              ],
-              additional_kwargs: {},
-              invalid_tool_calls: [],
-            }),
-          ],
+                ],
+                additional_kwargs: {},
+                invalid_tool_calls: [],
+              }),
+            ],
+          }
+        }
+
+        if (detected.type === 'teleconsultation') {
+          return {
+            messages: [
+              new AIMessage({
+                content: '',
+                tool_calls: [
+                  {
+                    id: `call_${Date.now()}`,
+                    name: 'check_teleconsultation_info',
+                    args: {},
+                  },
+                ],
+                additional_kwargs: {},
+                invalid_tool_calls: [],
+              }),
+            ],
+          }
+        }
+
+        if (detected.type === 'specialization_list') {
+          return {
+            messages: [
+              new AIMessage({
+                content: '',
+                tool_calls: [
+                  {
+                    id: `call_${Date.now()}`,
+                    name: 'list_active_specializations',
+                    args: {},
+                  },
+                ],
+                additional_kwargs: {},
+                invalid_tool_calls: [],
+              }),
+            ],
+          }
+        }
+
+        if (detected.type === 'triage_direction') {
+          return {
+            messages: [
+              new AIMessage({
+                content: '',
+                tool_calls: [
+                  {
+                    id: `call_${Date.now()}`,
+                    name: 'evaluate_triage_guidance',
+                    args: { complaint: detected.complaint },
+                  },
+                ],
+                additional_kwargs: {},
+                invalid_tool_calls: [],
+              }),
+            ],
+          }
+        }
+
+        if (detected.type === 'schedule') {
+          return {
+            messages: [
+              new AIMessage({
+                content: '',
+                tool_calls: [
+                  {
+                    id: `call_${Date.now()}`,
+                    name: 'list_poliklinik_and_doctors',
+                    args: {
+                      date: detected.date,
+                      query: detected.query,
+                    },
+                  },
+                ],
+                additional_kwargs: {},
+                invalid_tool_calls: [],
+              }),
+            ],
+          }
         }
       }
 
+      const lower = lastUserMsg.toLowerCase()
       // Inpatient check
       if (
         lower.includes('rawat inap') ||
@@ -919,10 +1058,21 @@ PENTING: Gunakan bahasa Indonesia yang sopan, terstruktur, jelas, dan empatik. S
       } else {
         responseText = parsed.message || 'Data pasien rawat inap tidak ditemukan.'
       }
+    } else if (lastToolMsg.name === 'list_active_specializations') {
+      responseText =
+        parsed.responseText ||
+        `Daftar spesialisasi aktif di **${tenant.name}** berhasil diambil.`
+    } else if (lastToolMsg.name === 'evaluate_triage_guidance') {
+      responseText =
+        parsed.responseText ||
+        `Rekomendasi poliklinik untuk keluhan Anda telah disiapkan.`
+    } else if (lastToolMsg.name === 'check_teleconsultation_info') {
+      responseText =
+        parsed.responseText ||
+        `Informasi telekonsultasi resmi di **${tenant.name}** berhasil diperoleh.`
     } else {
       responseText = `Permintaan Anda telah diproses: ${JSON.stringify(parsed)}`
     }
-
     const finalContent = (responseText || 'Permintaan Anda telah kami proses.').toString()
 
     return {

@@ -1,5 +1,13 @@
 import type { SatusehatOrganization } from '#/config/account-seed'
 
+export type TeleconsultationConfig = {
+  available: boolean
+  platformName?: string
+  hours?: string
+  officialUrl?: string
+  instructions?: string
+}
+
 export type TenantInfo = {
   organization: SatusehatOrganization
   name: string
@@ -9,6 +17,7 @@ export type TenantInfo = {
   phone: string
   emergencyPhone: string
   address: string
+  teleconsultation?: TeleconsultationConfig
 }
 
 export const TENANTS: Record<SatusehatOrganization, TenantInfo> = {
@@ -32,6 +41,13 @@ export const TENANTS: Record<SatusehatOrganization, TenantInfo> = {
     phone: '+62 812-2710-7396',
     emergencyPhone: '119 / +62 812-9999-120',
     address: 'Jl. Rujukan Medis No. 2, Jakarta Selatan',
+    teleconsultation: {
+      available: true,
+      platformName: 'Telemedika RS B Resmi',
+      hours: 'Senin - Jumat 08:00 - 15:00 WIB',
+      officialUrl: 'https://telemed.rsb.go.id',
+      instructions: 'Pendaftaran telekonsultasi wajib dilakukan via portal resmi paling lambat H-1.',
+    },
   },
 }
 
