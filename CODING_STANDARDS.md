@@ -1,3 +1,11 @@
+## max 300 line of code on one file
+
+## Implement Function Decomposition and Exctract Function
+
+## Implement Functional Programming Principle
+
+implement functional programming principle: Mapping as a Function, Recursion, Functions are First-Class and can be Higher-Order
+
 ## Always Apply Clean Code Principles
 
 Apply clean code principles in every piece of code you write.
@@ -10,6 +18,10 @@ Apply clean code principles in every piece of code you write.
 - Minimal Side Effects: Avoid changing state outside a function's scope unless that behavior is intentional.
 - YAGNI: Do not add functionality unless it is immediately needed. Avoid over-engineering.
 - Consistency: Follow the codebase's existing conventions and style so the project stays easy to work on.
+
+## I prefer stupid simple code instead of smart one
+
+## No need to create fallback and backward compatibility unless user asking to do so
 
 ## Gunakan Redux sebagai State Management, instead hardcode useState
 
@@ -26,8 +38,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Response Time must be <1000ms
 
 ## Separate each function into each file berdasarkan tugasnya masing masing, like logic, hooks, constant, helper, type, etc
-
-## Gunakan Component Shadcn yang ada pada ./components/ui jangan malah bikin component sendiri
 
 ## wajib menambahkan/menyertakan logger/logging setiap event/state, etc untuk kemudahan observability, tampilkan semua level logging (debug, info, error, success, etc), format log berbentuk json yang mudah untuk dipantau
 

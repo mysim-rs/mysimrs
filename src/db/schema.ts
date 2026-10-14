@@ -505,3 +505,31 @@ export const scheduleOverrideRelations = relations(
     }),
   }),
 )
+
+export const encounterQueueSequences = pgTable(
+  'encounter_queue_sequences',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    satusehatOrganization: text('satusehat_organization')
+      .$type<'A' | 'B'>()
+      .notNull(),
+    locationIdentifier: text('location_identifier').notNull(),
+    bookingDate: text('booking_date').notNull(),
+    sessionCode: text('session_code').notNull(),
+    lastSequence: integer('last_sequence').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('encounter_queue_sequences_slot_idx').on(
+      table.satusehatOrganization,
+      table.locationIdentifier,
+      table.bookingDate,
+      table.sessionCode,
+    ),
+  ],
+)

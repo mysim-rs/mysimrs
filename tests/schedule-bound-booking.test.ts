@@ -10,7 +10,10 @@ import {
   scheduleOverrides,
   user,
 } from '#/db/schema'
-
+import {
+  convertDateToDayOfWeek,
+  formatDateString,
+} from '#/helpers/schedule-date.helper'
 import {
   createEncounter,
   updateEncounterStatus,
@@ -80,10 +83,11 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
     const [doc] = await getDoctor('A')
     const fac = await getFacility('A', 'POLI-PENYAKIT-DALAM')
 
-    // 2026-10-14 is Wednesday (day 3)
-    const todayStr = '2026-10-14'
+    const today = new Date()
+    const todayStr = formatDateString(today)
+    const todayDay = convertDateToDayOfWeek(today)
 
-    // Create a practice session for day 3
+    // Create a practice session for today's day of week
     const [schedule] = await db
       .insert(practitionerSchedules)
       .values({
@@ -93,7 +97,7 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
         facilityId: fac.id,
         facilityName: fac.name,
         facilityIdentifier: fac.identifier,
-        dayOfWeek: 3,
+        dayOfWeek: todayDay,
         sessionLabel: 'Sesi Pagi',
         sessionCode: 'PAGI',
         startTime: '08:00',
@@ -135,7 +139,9 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
     const [doc] = await getDoctor('A')
     const fac = await getFacility('A', 'POLI-PENYAKIT-DALAM')
 
-    const dateStr = '2026-10-14'
+    const today = new Date()
+    const dateStr = formatDateString(today)
+    const todayDay = convertDateToDayOfWeek(today)
 
     const [schedule] = await db
       .insert(practitionerSchedules)
@@ -146,7 +152,7 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
         facilityId: fac.id,
         facilityName: fac.name,
         facilityIdentifier: fac.identifier,
-        dayOfWeek: 3,
+        dayOfWeek: todayDay,
         sessionLabel: 'Sesi Pagi',
         sessionCode: 'PAGI',
         startTime: '08:00',
@@ -199,7 +205,9 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
     const replacementDoc = docs[1]
     const fac = await getFacility('A', 'POLI-UMUM')
 
-    const dateStr = '2026-10-14'
+    const today = new Date()
+    const dateStr = formatDateString(today)
+    const todayDay = convertDateToDayOfWeek(today)
 
     const [schedule] = await db
       .insert(practitionerSchedules)
@@ -210,7 +218,7 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
         facilityId: fac.id,
         facilityName: fac.name,
         facilityIdentifier: fac.identifier,
-        dayOfWeek: 3,
+        dayOfWeek: todayDay,
         sessionLabel: 'Sesi Pagi',
         sessionCode: 'PAGI',
         startTime: '08:00',
@@ -255,7 +263,9 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
     const [doc] = await getDoctor('A')
     const fac = await getFacility('A', 'POLI-UMUM')
 
-    const dateStr = '2026-10-14'
+    const today = new Date()
+    const dateStr = formatDateString(today)
+    const todayDay = convertDateToDayOfWeek(today)
 
     const [schedule] = await db
       .insert(practitionerSchedules)
@@ -266,7 +276,7 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
         facilityId: fac.id,
         facilityName: fac.name,
         facilityIdentifier: fac.identifier,
-        dayOfWeek: 3,
+        dayOfWeek: todayDay,
         sessionLabel: 'Sesi Pagi',
         sessionCode: 'PAGI',
         startTime: '08:00',
@@ -321,7 +331,7 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
         facilityId: fac.id,
         facilityName: fac.name,
         facilityIdentifier: fac.identifier,
-        dayOfWeek: 3,
+        dayOfWeek: 1, // Monday
         sessionLabel: 'Sesi Pagi',
         sessionCode: 'PAGI',
         startTime: '08:00',
@@ -332,23 +342,31 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
       .returning()
 
     try {
+      const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000)
+      const pastDateStr = formatDateString(pastDate)
+
       // Past date (H-1)
       await expect(
         createEncounter('A', {
           patientId: patient.id,
           scheduleId: schedule.id,
-          bookingDate: '2026-10-13',
+          bookingDate: pastDateStr,
         }),
       ).rejects.toThrow(BookingDateOutOfRangeError)
+
+      const futureDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)
+      const futureDateStr = formatDateString(futureDate)
 
       // Far future date (H+10)
       await expect(
         createEncounter('A', {
           patientId: patient.id,
           scheduleId: schedule.id,
-          bookingDate: '2026-10-24',
+          bookingDate: futureDateStr,
         }),
       ).rejects.toThrow(BookingDateOutOfRangeError)
+
+      // Missing booking date rejects with BookingValidationError
       await expect(
         createEncounter('A', {
           patientId: patient.id,
@@ -356,12 +374,22 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
         } as any),
       ).rejects.toThrow(BookingValidationError)
 
-      // Wrong day of week (Thursday = day 4, but schedule is Wednesday = day 3)
+      // Find a date within H-0..H+7 that does NOT match schedule.dayOfWeek (which is 1)
+      const now = new Date()
+      let mismatchedDateStr = ''
+      for (let i = 0; i <= 7; i++) {
+        const d = new Date(now.getTime() + i * 24 * 60 * 60 * 1000)
+        if (convertDateToDayOfWeek(d) !== 1) {
+          mismatchedDateStr = formatDateString(d)
+          break
+        }
+      }
+
       await expect(
         createEncounter('A', {
           patientId: patient.id,
           scheduleId: schedule.id,
-          bookingDate: '2026-10-15',
+          bookingDate: mismatchedDateStr,
         }),
       ).rejects.toThrow(ScheduleMismatchError)
     } finally {
@@ -374,6 +402,10 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
     const [docA] = await getDoctor('A')
     const facA = await getFacility('A', 'POLI-UMUM')
 
+    const today = new Date()
+    const dateStr = formatDateString(today)
+    const todayDay = convertDateToDayOfWeek(today)
+
     const [scheduleA] = await db
       .insert(practitionerSchedules)
       .values({
@@ -383,7 +415,7 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
         facilityId: facA.id,
         facilityName: facA.name,
         facilityIdentifier: facA.identifier,
-        dayOfWeek: 3,
+        dayOfWeek: todayDay,
         sessionLabel: 'Sesi RS A',
         sessionCode: 'PAGI',
         startTime: '08:00',
@@ -399,7 +431,7 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
         createEncounter('B', {
           patientId: patientB.id,
           scheduleId: scheduleA.id,
-          bookingDate: '2026-10-14',
+          bookingDate: dateStr,
         }),
       ).rejects.toThrow(CrossTenantBookingError)
     } finally {
@@ -413,7 +445,9 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
     const [doc] = await getDoctor('A')
     const fac = await getFacility('A', 'POLI-UMUM')
 
-    const dateStr = '2026-10-14'
+    const today = new Date()
+    const dateStr = formatDateString(today)
+    const todayDay = convertDateToDayOfWeek(today)
 
     // Quota = 1!
     const [schedule] = await db
@@ -425,7 +459,7 @@ describe('Schedule Bound Encounter & Hard Quota Cap (Issue #4)', () => {
         facilityId: fac.id,
         facilityName: fac.name,
         facilityIdentifier: fac.identifier,
-        dayOfWeek: 3,
+        dayOfWeek: todayDay,
         sessionLabel: 'Sesi Terbatas',
         sessionCode: 'PAGI',
         startTime: '08:00',

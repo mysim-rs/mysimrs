@@ -5,6 +5,7 @@ import { getSatusehatCredentials } from '#/config/account-seed'
 import { getPoliklinikByIdentifier } from '#/config/poliklinik'
 import { db } from '#/db'
 import {
+  encounterQueueSequences,
   encounters,
   patients,
   practitionerSchedules,
@@ -549,8 +550,8 @@ export async function createEncounter(
         throw new HardQuotaExceededError('Kuota sesi praktik dokter telah penuh')
       }
 
-      // Find max sequence ever issued for tenant, poli, date, session
-      const issuedEncounters = await tx
+      // Determine max sequence ever existing in encounters to safely initialize
+      const existingEncounters = await tx
         .select({ queueNumber: encounters.queueNumber })
         .from(encounters)
         .where(
@@ -562,19 +563,42 @@ export async function createEncounter(
           ),
         )
 
-      let maxSeq = 0
-      for (const row of issuedEncounters) {
+      let maxExisting = 0
+      for (const row of existingEncounters) {
         const match = row.queueNumber.match(/-(\d+)$/)
         if (match) {
           const seq = Number(match[1])
-          if (seq > maxSeq) maxSeq = seq
+          if (seq > maxExisting) maxExisting = seq
         }
       }
+
+      const [seqRecord] = await tx
+        .insert(encounterQueueSequences)
+        .values({
+          satusehatOrganization: organization,
+          locationIdentifier,
+          bookingDate: targetBookingDate,
+          sessionCode: schedule!.sessionCode,
+          lastSequence: maxExisting + 1,
+        })
+        .onConflictDoUpdate({
+          target: [
+            encounterQueueSequences.satusehatOrganization,
+            encounterQueueSequences.locationIdentifier,
+            encounterQueueSequences.bookingDate,
+            encounterQueueSequences.sessionCode,
+          ],
+          set: {
+            lastSequence: sql`GREATEST(${encounterQueueSequences.lastSequence} + 1, ${maxExisting + 1})`,
+            updatedAt: new Date(),
+          },
+        })
+        .returning({ lastSequence: encounterQueueSequences.lastSequence })
 
       const queueNumber = formatSessionQueueCode(
         locationIdentifier,
         schedule!.sessionCode,
-        maxSeq + 1,
+        seqRecord.lastSequence,
       )
 
       let satusehatEncounterId: string | null = null

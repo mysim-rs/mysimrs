@@ -8,7 +8,7 @@ import {
   updateEncounterStatus,
 } from '../src/services/encounter.service'
 import { db } from '../src/db'
-import { patients } from '../src/db/schema'
+import { encounters, patients } from '../src/db/schema'
 import { eq } from 'drizzle-orm'
 
 describe('Doctor Examination Flow & SATUSEHAT Integration', () => {
@@ -33,7 +33,6 @@ describe('Doctor Examination Flow & SATUSEHAT Integration', () => {
 
     expect(outpatientEncounter.status).toBe('planned')
     await updateEncounterStatus('A', outpatientEncounter.id, 'arrived')
-    // 3. Doctor submits assessment + orders Inpatient (Rawat Inap)
     const assessmentResult = await submitDoctorAssessment('A', {
       encounterId: outpatientEncounter.id,
       assessment: {
@@ -98,5 +97,6 @@ describe('Doctor Examination Flow & SATUSEHAT Integration', () => {
     expect(finishedEncounterInList).toBeDefined()
     expect(finishedEncounterInList?.status).toBe('finished')
     expect(finishedEncounterInList?.patientBirthDate).toBeDefined()
-  }, 15000)
+
+}, 15000)
 })

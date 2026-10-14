@@ -32,10 +32,8 @@ describe('Internal & External Referral Workflow (Rujukan Pasien)', () => {
       bookingDate: todayStr,
       complaint: 'Nyeri dada dan riwayat hipertensi',
     })
-
     expect(sourceEncounter.status).toBe('planned')
     await updateEncounterStatus('A', sourceEncounter.id, 'arrived')
-    // 3. Doctor performs examination and submits Rujukan Internal to Poli Penyakit Dalam
     const examResult = await submitDoctorAssessment('A', {
       encounterId: sourceEncounter.id,
       assessment: {
@@ -54,7 +52,6 @@ describe('Internal & External Referral Workflow (Rujukan Pasien)', () => {
         referralReason: 'Evaluasi lanjutan fungsi jantung & terapi kombinasi antihipertensi',
       },
     })
-
     expect(examResult.encounter.status).toBe('finished')
     expect(examResult.encounter.actionType).toBe('rujukan_internal')
     expect(examResult.encounter.referralType).toBe('internal')
@@ -74,7 +71,8 @@ describe('Internal & External Referral Workflow (Rujukan Pasien)', () => {
     expect(internalQueueItem).toBeDefined()
     expect(internalQueueItem?.complaint).toContain('Pindah dari Poliklinik Umum')
     expect(internalQueueItem?.locationIdentifier).toBe('POLI-PENYAKIT-DALAM')
-  }, 20000)
+
+}, 20000)
 
   test('handles Rujukan Eksternal: doctor refers to RS B -> RS B receives -> reject with reason -> doctor revise -> RS B accepts -> automatic queue in RS B', async () => {
     // 1. Get test patient
@@ -94,7 +92,6 @@ describe('Internal & External Referral Workflow (Rujukan Pasien)', () => {
       bookingDate: todayStr2,
       complaint: 'Sesak napas dan batuk kronis berat',
     })
-
     expect(sourceEncounter.status).toBe('planned')
     await updateEncounterStatus('A', sourceEncounter.id, 'arrived')
     // 3. Doctor performs assessment and submits Rujukan Eksternal to RS B
@@ -176,5 +173,6 @@ describe('Internal & External Referral Workflow (Rujukan Pasien)', () => {
     const patientInRS_B = rsB_PoliQueue.find((e) => e.id === acceptResult.newEncounter.id)
     expect(patientInRS_B).toBeDefined()
     expect(patientInRS_B?.patientName).toBe(patient.nameText)
-  }, 25000)
+
+}, 25000)
 })
