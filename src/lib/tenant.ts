@@ -17,6 +17,7 @@ export type TenantInfo = {
   phone: string
   emergencyPhone: string
   address: string
+  timeZone: string
   teleconsultation?: TeleconsultationConfig
 }
 
@@ -31,6 +32,7 @@ export const TENANTS: Record<SatusehatOrganization, TenantInfo> = {
     phone: '+62 812-2710-7395',
     emergencyPhone: '119 / +62 812-9999-119',
     address: 'Jl. Kesehatan Raya No. 1, Jakarta Pusat',
+    timeZone: 'Asia/Jakarta',
   },
   B: {
     organization: 'B',
@@ -41,12 +43,14 @@ export const TENANTS: Record<SatusehatOrganization, TenantInfo> = {
     phone: '+62 812-2710-7396',
     emergencyPhone: '119 / +62 812-9999-120',
     address: 'Jl. Rujukan Medis No. 2, Jakarta Selatan',
+    timeZone: 'Asia/Jakarta',
     teleconsultation: {
       available: true,
       platformName: 'Telemedika RS B Resmi',
       hours: 'Senin - Jumat 08:00 - 15:00 WIB',
       officialUrl: 'https://telemed.rsb.go.id',
-      instructions: 'Pendaftaran telekonsultasi wajib dilakukan via portal resmi paling lambat H-1.',
+      instructions:
+        'Pendaftaran telekonsultasi wajib dilakukan via portal resmi paling lambat H-1.',
     },
   },
 }

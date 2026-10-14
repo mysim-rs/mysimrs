@@ -29,6 +29,7 @@ import { Route as DokterPoliIdRouteImport } from './routes/dokter.$poliId'
 import { Route as ApiAiChatRouteImport } from './routes/api/ai/chat'
 import { Route as ApiAiDoctorRouteImport } from './routes/api/ai/doctor'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiCronNoShowExpirationRouteImport } from './routes/api/cron/no-show-expiration'
 import { Route as ApiEncountersIndexRouteImport } from './routes/api/encounters/index'
 import { Route as ApiEncountersEncounterIdRouteImport } from './routes/api/encounters/$encounterId'
 import { Route as ApiEncountersAssessmentRouteImport } from './routes/api/encounters/assessment'
@@ -157,6 +158,11 @@ const ApiAiDoctorRoute = ApiAiDoctorRouteImport.update({
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronNoShowExpirationRoute = ApiCronNoShowExpirationRouteImport.update({
+  id: '/api/cron/no-show-expiration',
+  path: '/api/cron/no-show-expiration',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiEncountersIndexRoute = ApiEncountersIndexRouteImport.update({
@@ -339,6 +345,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/doctor': typeof ApiAiDoctorRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/no-show-expiration': typeof ApiCronNoShowExpirationRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
   '/api/encounters/discharge': typeof ApiEncountersDischargeRoute
@@ -390,6 +397,7 @@ export interface FileRoutesByTo {
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/doctor': typeof ApiAiDoctorRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/no-show-expiration': typeof ApiCronNoShowExpirationRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
   '/api/encounters/discharge': typeof ApiEncountersDischargeRoute
@@ -442,6 +450,7 @@ export interface FileRoutesById {
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/ai/doctor': typeof ApiAiDoctorRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/no-show-expiration': typeof ApiCronNoShowExpirationRoute
   '/api/encounters/$encounterId': typeof ApiEncountersEncounterIdRoute
   '/api/encounters/assessment': typeof ApiEncountersAssessmentRoute
   '/api/encounters/discharge': typeof ApiEncountersDischargeRoute
@@ -495,6 +504,7 @@ export interface FileRouteTypes {
     | '/api/ai/chat'
     | '/api/ai/doctor'
     | '/api/auth/$'
+    | '/api/cron/no-show-expiration'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
     | '/api/encounters/discharge'
@@ -546,6 +556,7 @@ export interface FileRouteTypes {
     | '/api/ai/chat'
     | '/api/ai/doctor'
     | '/api/auth/$'
+    | '/api/cron/no-show-expiration'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
     | '/api/encounters/discharge'
@@ -597,6 +608,7 @@ export interface FileRouteTypes {
     | '/api/ai/chat'
     | '/api/ai/doctor'
     | '/api/auth/$'
+    | '/api/cron/no-show-expiration'
     | '/api/encounters/$encounterId'
     | '/api/encounters/assessment'
     | '/api/encounters/discharge'
@@ -646,6 +658,7 @@ export interface RootRouteChildren {
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiDoctorRoute: typeof ApiAiDoctorRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCronNoShowExpirationRoute: typeof ApiCronNoShowExpirationRoute
   ApiEncountersEncounterIdRoute: typeof ApiEncountersEncounterIdRoute
   ApiEncountersAssessmentRoute: typeof ApiEncountersAssessmentRoute
   ApiEncountersDischargeRoute: typeof ApiEncountersDischargeRoute
@@ -817,6 +830,13 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/no-show-expiration': {
+      id: '/api/cron/no-show-expiration'
+      path: '/api/cron/no-show-expiration'
+      fullPath: '/api/cron/no-show-expiration'
+      preLoaderRoute: typeof ApiCronNoShowExpirationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/encounters/': {
@@ -1075,6 +1095,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiDoctorRoute: ApiAiDoctorRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCronNoShowExpirationRoute: ApiCronNoShowExpirationRoute,
   ApiEncountersEncounterIdRoute: ApiEncountersEncounterIdRoute,
   ApiEncountersAssessmentRoute: ApiEncountersAssessmentRoute,
   ApiEncountersDischargeRoute: ApiEncountersDischargeRoute,
