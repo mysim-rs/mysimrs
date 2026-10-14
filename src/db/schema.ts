@@ -10,6 +10,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 
@@ -209,7 +210,9 @@ export const encounters = pgTable(
     }>(),
     actionType: text('action_type'),
     actionDetails: jsonb('action_details').$type<Record<string, unknown>>(),
-    satusehatObservationIds: jsonb('satusehat_observation_ids').$type<string[]>(),
+    satusehatObservationIds: jsonb('satusehat_observation_ids').$type<
+      string[]
+    >(),
     satusehatConditionId: text('satusehat_condition_id'),
     satusehatMedicationRequestId: text('satusehat_medication_request_id'),
     satusehatServiceRequestId: text('satusehat_service_request_id'),
@@ -219,8 +222,12 @@ export const encounters = pgTable(
     pharmacyStatus: text('pharmacy_status'), // 'pending' | 'issue' | 'revised' | 'prepared' | 'completed'
     pharmacyIssueMessage: text('pharmacy_issue_message'),
     pharmacyIssueAt: timestamp('pharmacy_issue_at', { withTimezone: true }),
-    pharmacyPreparedAt: timestamp('pharmacy_prepared_at', { withTimezone: true }),
-    pharmacyDispensedAt: timestamp('pharmacy_dispensed_at', { withTimezone: true }),
+    pharmacyPreparedAt: timestamp('pharmacy_prepared_at', {
+      withTimezone: true,
+    }),
+    pharmacyDispensedAt: timestamp('pharmacy_dispensed_at', {
+      withTimezone: true,
+    }),
     // Referral (Rujukan Internal & Eksternal) Columns
     referralType: text('referral_type'), // 'internal' | 'eksternal'
     referralStatus: text('referral_status'), // 'pending' | 'accepted' | 'rejected'
@@ -230,7 +237,9 @@ export const encounters = pgTable(
     referralSchedule: text('referral_schedule'),
     referralReason: text('referral_reason'),
     referralRejectionReason: text('referral_rejection_reason'),
-    referralProcessedAt: timestamp('referral_processed_at', { withTimezone: true }),
+    referralProcessedAt: timestamp('referral_processed_at', {
+      withTimezone: true,
+    }),
     referralProcessedBy: text('referral_processed_by'),
     referralAcceptedEncounterId: uuid('referral_accepted_encounter_id'),
     meta: jsonb().$type<FhirObject>(),
@@ -276,7 +285,9 @@ export const facilities = pgTable(
   'facilities',
   {
     id: uuid().defaultRandom().primaryKey(),
-    satusehatOrganization: text('satusehat_organization').notNull().default('A'),
+    satusehatOrganization: text('satusehat_organization')
+      .notNull()
+      .default('A'),
     satusehatLocationId: text('satusehat_location_id'),
     identifier: text('identifier').notNull(),
     name: text('name').notNull(),
@@ -333,7 +344,9 @@ export const chatConversations = pgTable(
   'chat_conversations',
   {
     id: uuid().defaultRandom().primaryKey(),
-    satusehatOrganization: text('satusehat_organization').notNull().default('A'),
+    satusehatOrganization: text('satusehat_organization')
+      .notNull()
+      .default('A'),
     patientId: uuid('patient_id'),
     patientNik: text('patient_nik'),
     patientName: text('patient_name'),
@@ -410,12 +423,57 @@ export const practitionerSchedules = pgTable(
 
 export const practitionerScheduleRelations = relations(
   practitionerSchedules,
-  ({ one }) => ({
+  ({ one, many }) => ({
     facility: one(facilities, {
       fields: [practitionerSchedules.facilityId],
       references: [facilities.id],
     }),
+    overrides: many(scheduleOverrides),
   }),
 )
 
+export const scheduleOverrides = pgTable(
+  'schedule_overrides',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    satusehatOrganization: text('satusehat_organization')
+      .$type<'A' | 'B'>()
+      .notNull()
+      .default('A'),
+    scheduleId: uuid('schedule_id')
+      .notNull()
+      .references(() => practitionerSchedules.id, { onDelete: 'cascade' }),
+    overrideDate: text('override_date').notNull(),
+    isClosed: boolean('is_closed').notNull().default(false),
+    startTime: text('start_time'),
+    endTime: text('end_time'),
+    replacementDoctorId: text('replacement_doctor_id'),
+    replacementDoctorName: text('replacement_doctor_name'),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('schedule_overrides_org_idx').on(table.satusehatOrganization),
+    index('schedule_overrides_schedule_idx').on(table.scheduleId),
+    index('schedule_overrides_date_idx').on(table.overrideDate),
+    uniqueIndex('schedule_overrides_schedule_date_idx').on(
+      table.scheduleId,
+      table.overrideDate,
+    ),
+  ],
+)
 
+export const scheduleOverrideRelations = relations(
+  scheduleOverrides,
+  ({ one }) => ({
+    schedule: one(practitionerSchedules, {
+      fields: [scheduleOverrides.scheduleId],
+      references: [practitionerSchedules.id],
+    }),
+  }),
+)
